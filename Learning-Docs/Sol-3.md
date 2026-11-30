@@ -752,3 +752,543 @@ Common interview traps
 4. Code First uses migrations to manage schema changes.
 5. Database First can be scaffolded again when the database schema changes.
 6. EF Core supports both approaches.
+
+## **Migrations**
+
+### **What is Migration in EF Core?**
+
+A Migration is a feature in EF Core that helps us manage changes to the database schema whenever our C# entity models change.
+
+In simple terms:
+
+**When we modify our C# entity classes, migrations help us apply those changes to the database without manually writing SQL queries for every schema change.**
+
+**Practical example**
+
+Initially, we have an Employee entity:
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; }
+}
+```
+
+The database contains:
+
+| Id | Name |
+| -- | ---- |
+| 1  | Arun |
+| 2  | Ravi |
+
+Now suppose the business requirement changes, and we need to add an Email property.
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; }
+
+    public string Email { get; set; }
+}
+```
+
+Our C# model has changed, but the existing database table has not changed automatically.
+
+We need a migration to update the database schema.
+
+```
+dotnet ef migrations add AddEmployeeEmail
+```
+
+Then apply the migration:
+
+```
+dotnet ef database update
+```
+
+Now EF Core adds the Email column to the Employees table.
+
+### Why do we need migrations?
+
+Imagine you are working on a project with multiple developers.
+
+- Developer A adds a Salary column.
+- Developer B adds a Department column.
+- Developer C changes the Employee table structure.
+
+Without a proper schema versioning mechanism, managing these changes across development, testing, and production environments becomes difficult.
+
+Migrations help us:
+
+1. Track database schema changes.
+2. Maintain database version history.
+3. Apply schema changes consistently across environments.
+4. Add, modify, or remove database columns and tables.
+5. Share schema changes through source control.
+
+### **Important EF Core Migration Commands**
+
+These are important commands to remember for interviews.
+
+| Command                                     | Purpose                                  |
+| ------------------------------------------- | ---------------------------------------- |
+| `dotnet ef migrations add InitialCreate`  | Creates a migration                      |
+| `dotnet ef migrations list`               | Lists migrations                         |
+| `dotnet ef database update`               | Applies pending migrations               |
+| `dotnet ef database update InitialCreate` | Updates database to a specific migration |
+| `dotnet ef migrations remove`             | Removes the latest unapplied migration   |
+| `dotnet ef migrations script`             | Generates SQL migration script           |
+| `dotnet ef database drop`                 | Deletes the database                     |
+
+**Important:** `dotnet ef database drop` is destructive. It deletes the database, so never run it against a database containing important data unless that is explicitly intended.
+
+### **How do migrations work internally?**
+
+This is an important interview question.
+
+When we execute:
+
+```
+dotnet ef migrations add AddEmployeeEmail
+```
+
+EF Core performs the following operations:
+
+**Step 1:** Compares the current EF Core model with the previous model snapshot.
+
+**Step 2:** Identifies the differences.
+
+**Step 3:** Generates a migration class containing the required schema changes.
+
+For example:
+
+```
+public partial class AddEmployeeEmail : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AddColumn<string>(
+            name: "Email",
+            table: "Employees",
+            type: "nvarchar(max)",
+            nullable: true);
+    }
+
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropColumn(
+            name: "Email",
+            table: "Employees");
+    }
+}
+```
+
+Let's understand two important methods.
+
+#### **Up() method**
+
+Defines the changes to apply when moving forward.
+
+Example: Add a column, create a table, or add an index.
+
+#### **Down() method**
+
+Defines how to reverse those changes.
+
+Example: Remove the added column or drop the created table.
+
+**Migration execution: Up()** - Apply changes and **Down()** - Reverse changes
+
+Up and Down define opposite schema operations.
+
+**Interview point:** Creating a migration does not immediately change the database. The database is changed when the migration is applied.
+
+### **What is __EFMigrationsHistory?**
+
+EF Core maintains a special database table named:
+
+`__EFMigrationsHistory`
+
+This table records which migrations have already been applied to the database.
+
+For example:
+
+| MigrationId                     | ProductVersion |
+| ------------------------------- | -------------- |
+| 20260101090000_InitialCreate    | 9.0.0          |
+| 20260102100000_AddEmployeeEmail | 9.0.0          |
+
+When we execute:
+
+```
+dotnet ef database update
+```
+
+EF Core checks this table and applies pending migrations.
+
+This prevents already-applied migrations from being executed again.
+
+### **What is ModelSnapshot?**
+
+When we create a migration, EF Core also maintains a model snapshot file.
+
+Example: `AppDbContextModelSnapshot.cs`
+
+It represents the latest model structure known to the migrations system.
+
+EF Core uses this snapshot to compare the current model with the previous model when generating future migrations.
+
+Remember the difference:
+
+- Migration class: Contains the schema changes.
+- ModelSnapshot: Represents the latest model structure.
+- __EFMigrationsHistory: Records migrations applied to the database.
+
+These three are frequently confused in interviews.
+
+### Important interview questions
+
+Q1. What is migration in EF Core?
+
+Migration is a feature used to manage database schema changes over time based on changes in the EF Core model.
+
+Q2. Does creating a migration update the database?
+
+No. Creating a migration generates migration files. We must apply it using dotnet ef database update to update the database.
+
+Q3. What is the purpose of Up() and Down()?
+
+- Up() applies schema changes.
+- Down() reverses schema changes.
+
+**Q4. What is**  **__** **EFMigrationsHistory?**
+
+It is a table maintained by EF Core to track which migrations have been applied to the database.
+
+**Q5. What is ModelSnapshot?**
+
+It is a file representing the latest EF Core model state used to identify changes when generating new migrations.
+
+**Q6. Can we generate SQL scripts from migrations?**
+
+Yes.
+
+```
+dotnet ef migrations script
+```
+
+We can also generate scripts between specific migrations:
+
+```
+dotnet ef migrations script InitialCreate AddEmployeeEmail
+```
+
+This is useful when DBAs need to review and execute SQL scripts in production.
+
+**Can we remove an applied migration?**
+
+We should not simply remove an already-applied migration using `migrations remove`.
+
+For an unapplied latest migration, we can use that command.
+
+For an applied migration, we generally need to roll the database back to an earlier migration first, then remove the migration if appropriate. In shared or production environments, migration history must be handled carefully.
+
+### Common interview traps
+
+- migrations add does not update the database.
+- database update applies pending migrations.
+- Up() is forward; Down() is rollback.
+- ModelSnapshot is not the same as __EFMigrationsHistory.
+- Migrations track schema changes, not ordinary changes to employee records.
+- Never casually modify or delete migrations that have already been applied to shared or production databases.
+- SQL migration scripts can be reviewed before production deployment.
+
+## **CRUD Operations**
+
+CRUD stands for:
+
+- C – Create
+- R – Read
+- U – Update
+- D – Delete
+
+These are the four basic operations performed on database records. We'll use an Employee example throughout this topic.
+
+### **Create – Inserting data**
+
+Suppose we want to insert a new employee into the database.
+
+```
+public async Task AddEmployee()
+{
+    var employee = new Employee
+    {
+        Name = "Arun",
+        Salary = 40000
+    };
+
+    _context.Employees.Add(employee);
+
+    await _context.SaveChangesAsync();
+}
+```
+
+How does this work?
+
+1. We create an Employee object.
+2. Add() tells EF Core to track this entity with the Added state.
+3. SaveChangesAsync() generates and executes the INSERT SQL query.
+4. The employee is inserted into the database.
+
+Conceptually, EF Core generates:
+
+```
+INSERT INTO Employees (Name, Salary)
+VALUES ('Arun', 40000);
+```
+
+**Important interview point:**
+
+`Add()` does not immediately insert data into the database. It marks the entity as Added. The actual database operation happens when `SaveChanges()` or `SaveChangesAsync()` is called.
+
+### **Read – Retrieving data**
+
+Reading means retrieving records from the database. There are several ways to retrieve data.
+
+**A. Retrieve all employees**
+
+```
+var employees = await _context.Employees.ToListAsync();
+```
+
+**B. Retrieve an employee by ID**
+
+```
+var employee = await _context.Employees
+    .FindAsync(1);
+```
+
+**C. Retrieve employees based on a condition**
+
+```
+var employees = await _context.Employees
+    .Where(e => e.Salary > 40000)
+    .ToListAsync();
+```
+
+EF Core translates LINQ expressions into SQL queries.
+
+For example, the third query is conceptually equivalent to:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary > 40000;
+```
+
+**Important:** `ToListAsync()` executes the query against the database and materializes the results into a list.
+
+### **Update – Modifying data**
+
+Suppose we want to update an employee's salary.
+
+```
+public async Task UpdateEmployee(int id)
+{
+    var employee = await _context.Employees
+        .FindAsync(id);
+
+    if (employee == null)
+        return;
+
+    employee.Salary = 60000;
+
+    await _context.SaveChangesAsync();
+}
+```
+
+How does this work?
+
+1. Find the employee.
+2. EF Core tracks the employee.
+3. Modify the Salary property.
+4. Call SaveChangesAsync().
+5. EF Core detects the change and generates an UPDATE query.
+
+Conceptually:
+
+```
+UPDATE Employees
+SET Salary = 60000
+WHERE Id = 1;
+```
+
+Notice that we did not explicitly call `Update()`.
+
+Why? Because EF Core is already tracking the employee and automatically detects property changes.
+
+**What does Update() do?** Consider this example:
+
+```
+_context.Employees.Update(employee);
+
+await _context.SaveChangesAsync();
+```
+
+`Update()` marks the entity as Modified (and can mark reachable untracked entities as Modified according to graph tracking rules).
+
+It is commonly used when working with disconnected entities, such as objects received from an API request.
+
+We'll discuss tracking and entity states in detail later.
+
+### **Delete – Removing data**
+
+Suppose we want to delete an employee.
+
+```
+public async Task DeleteEmployee(int id)
+{
+    var employee = await _context.Employees
+        .FindAsync(id);
+
+    if (employee == null)
+        return;
+
+    _context.Employees.Remove(employee);
+
+    await _context.SaveChangesAsync();
+}
+```
+
+How does this work?
+
+1. Find the employee.
+2. Remove() marks the entity as Deleted.
+3. SaveChangesAsync() executes the DELETE query.
+
+Conceptually:
+
+```
+DELETE FROM Employees
+WHERE Id = 1;
+```
+
+**Important:** `Remove()` does not immediately delete the database record. It marks the entity as Deleted. The deletion happens when changes are saved.
+
+### **Important EF Core methods**
+
+Let's summarize the commonly used methods.
+
+| Method                    | Purpose                               |
+| ------------------------- | ------------------------------------- |
+| `Add()`                 | Adds a new entity                     |
+| `AddRange()`            | Adds multiple entities                |
+| `FindAsync()`           | Finds an entity using its primary key |
+| `FirstOrDefaultAsync()` | Returns first matching record or null |
+| `ToListAsync()`         | Retrieves results as a list           |
+| `Update()`              | Marks an entity or graph as modified  |
+| `Remove()`              | Marks an entity as deleted            |
+| `SaveChangesAsync()`    | Persists tracked changes              |
+| `AnyAsync()`            | Checks whether matching records exist |
+| `CountAsync()`          | Counts matching records               |
+
+### **What is SaveChanges() vs SaveChangesAsync()?**
+
+This is a very common interview question.
+
+Both methods persist tracked changes to the database.
+
+| SaveChanges()                           | SaveChangesAsync()                                   |
+| --------------------------------------- | ---------------------------------------------------- |
+| Synchronous                             | Asynchronous                                         |
+| Blocks the calling thread while waiting | Does not block the calling thread while awaiting I/O |
+| Returns after completion                | Returns a Task containing the result                 |
+| Useful for synchronous code             | Generally preferred in ASP.NET Core applications     |
+
+Example:
+
+```
+_context.Employees.Add(employee);
+
+_context.SaveChanges();
+```
+
+Asynchronous version:
+
+```
+_context.Employees.Add(employee);
+
+await _context.SaveChangesAsync();
+```
+
+**Interview point:** Async operations are especially useful in web applications because database calls involve I/O waiting. They improve scalability by avoiding unnecessary thread blocking.
+
+### **What happens if SaveChanges() fails?**
+
+EF Core generally uses a transaction for the changes in a single `SaveChanges()` call when the database provider supports transactions.
+
+If an operation fails, the transaction is rolled back, so the changes in that transaction are not partially committed.
+
+However, you should handle exceptions appropriately.
+
+Example:
+
+```
+try
+{
+    _context.Employees.Add(employee);
+
+    await _context.SaveChangesAsync();
+}
+catch (DbUpdateException ex)
+{
+    // Handle database update error
+}
+```
+
+`DbUpdateException` is commonly used to handle database update failures such as constraint violations.
+
+### **Important interview questions**
+
+**Q1. What are CRUD operations in EF Core?**
+
+CRUD stands for Create, Read, Update, and Delete. EF Core provides methods such as Add(), querying with LINQ, Update(), and Remove() to perform these operations.
+
+**Q2. Does Add() immediately insert a record into the database?**
+
+No. Add() marks the entity as Added. The actual INSERT operation happens when SaveChanges() or SaveChangesAsync() is called.
+
+**Q3. What is the difference between Update() and modifying an entity property?**
+
+If the entity is already tracked, simply modifying its properties is enough. EF Core detects the changes automatically. Update() explicitly marks the entity as Modified.
+
+Q4. What is the difference between FindAsync() and FirstOrDefaultAsync()?
+
+- FindAsync() searches using the primary key and first checks whether the entity is already tracked by the current DbContext.
+- FirstOrDefaultAsync() executes a LINQ query against the database and returns the first matching result or null.
+
+**Q5. Why do we use SaveChangesAsync()?**
+
+It asynchronously persists tracked changes to the database, helping ASP.NET Core applications avoid blocking threads during database I/O.
+
+**Q6. Can we perform multiple CRUD operations with one SaveChanges() call?**
+
+Yes. We can add, modify, and delete multiple entities and persist all tracked changes using one SaveChanges() call.
+
+**Q7. What is DbUpdateException?**
+
+It is an exception thrown when an error occurs while saving changes to the database.
+
+### Common interview traps
+
+1. Add() does not immediately execute INSERT.
+2. Remove() does not immediately execute DELETE.
+3. Update() is not always required when modifying a tracked entity.
+4. SaveChangesAsync() persists all pending tracked changes in that DbContext, not just the most recently modified entity.
+5. FindAsync() works using the primary key.
+6. ToListAsync() executes the query and retrieves the results.
+7. Never run multiple parallel operations on the same DbContext instance.
