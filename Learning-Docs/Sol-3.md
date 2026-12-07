@@ -1292,3 +1292,479 @@ It is an exception thrown when an error occurs while saving changes to the datab
 5. FindAsync() works using the primary key.
 6. ToListAsync() executes the query and retrieves the results.
 7. Never run multiple parallel operations on the same DbContext instance.
+
+## **LINQ Queries with EF Core**
+
+### **How does LINQ work with EF Core?**
+
+LINQ (Language Integrated Query) allows us to query data using C# syntax.
+
+In EF Core, we use LINQ to query database tables without manually writing SQL for every operation.
+
+Example:
+
+```
+var employees = await _context.Employees
+    .Where(e => e.Salary > 40000)
+    .ToListAsync();
+```
+
+Here:
+
+- _context.Employees accesses the Employee entity set.
+- Where() filters employees.
+- ToListAsync() executes the query against the database.
+- EF Core translates the LINQ expression into SQL.
+
+Conceptually, EF Core generates:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary > 40000;
+```
+
+**Important interview point:** EF Core does not execute every LINQ operation in memory. It translates supported query expressions into SQL and executes them in the database.
+
+### IQueryable vs IEnumerable in EF Core
+
+This is one of the most important EF Core interview questions.
+
+#### **IQueryable**
+
+IQueryable builds an expression tree representing a query that can be translated by a query provider.
+
+Example:
+
+```
+IQueryable<Employee> employees =
+    _context.Employees.Where(e => e.Salary > 40000);
+```
+
+At this point, the query has been constructed but not executed.
+
+When we call:
+
+```
+var result = await employees.ToListAsync();
+```
+
+EF Core translates the query into SQL and executes it against the database.
+
+#### **IEnumerable**
+
+`IEnumerable` represents a sequence that can be iterated in memory.
+
+Example:
+
+```
+IEnumerable<Employee> employees =
+    _context.Employees.ToList();
+
+var result = employees
+    .Where(e => e.Salary > 40000);
+```
+
+Here, `ToList()` first retrieves all employees from the database.
+
+Then `Where()` filters the employees in application memory.
+
+#### **Difference**
+
+| IQueryable                                          | IEnumerable                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------- |
+| Represents a queryable data source                  | Represents an enumerable sequence                             |
+| Uses expression trees for query composition         | Uses delegates for in-memory LINQ operations                  |
+| EF Core can translate supported operations into SQL | Operations after materialization execute in memory            |
+| Filtering can happen at database level              | Filtering happens in memory when applied to materialized data |
+
+#### **Important performance difference**
+
+IQueryable
+
+```
+var employees = await _context.Employees
+    .Where(e => e.Salary > 40000)
+    .ToListAsync();
+```
+
+Database filters records and returns matching employees.
+
+IEnumerable after ToList()
+
+```
+var employees = _context.Employees.ToList()
+    .Where(e => e.Salary > 40000);
+```
+
+All employees are retrieved first, then filtered in memory.
+
+**Interview trap:** IEnumerable itself does not always mean in-memory execution. An IEnumerable can wrap a database-backed query. What matters is where execution happens and whether the query has already been materialized.
+
+### **What is Deferred Execution?**
+
+Deferred execution means a query is not executed when it is defined. It executes when the results are actually requested.
+
+Example:
+
+```
+var employees = _context.Employees
+    .Where(e => e.Salary > 40000);
+```
+
+At this point, EF Core has constructed the query, but it has not executed it.
+
+Now:
+
+```
+var result = await employees.ToListAsync();
+```
+
+The query executes against the database.
+
+Common methods that trigger query execution include:
+
+| Method                         | Purpose                                   |
+| ------------------------------ | ----------------------------------------- |
+| `ToList()`/`ToListAsync()` | Retrieves results as a list               |
+| `First()`/`FirstAsync()`   | Retrieves the first matching record       |
+| `FirstOrDefaultAsync()`      | Retrieves first match or default          |
+| `SingleOrDefaultAsync()`     | Retrieves zero or one matching record     |
+| `CountAsync()`               | Returns count                             |
+| `AnyAsync()`                 | Checks whether any matching record exists |
+
+**Important:** `ToListAsync()` materializes the query results. Once materialized, subsequent LINQ operations on the resulting list execute in memory.
+
+### **Filtering using Where()**
+
+`Where()` is used to filter records based on a condition.
+
+Example:
+
+```
+var employees = await _context.Employees
+    .Where(e => e.Salary > 50000)
+    .ToListAsync();
+```
+
+Generated SQL conceptually:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary > 50000;
+```
+
+Multiple conditions are also possible:
+
+```
+var employees = await _context.Employees
+    .Where(e => e.Salary > 50000 && e.Name.StartsWith("A"))
+    .ToListAsync();
+```
+
+EF Core translates supported expressions into SQL.
+
+### **Sorting using OrderBy() and OrderByDescending()**
+
+These methods are used to sort database records.
+
+Ascending order:
+
+```
+var employees = await _context.Employees
+    .OrderBy(e => e.Salary)
+    .ToListAsync();
+```
+
+Descending order:
+
+```
+var employees = await _context.Employees
+    .OrderByDescending(e => e.Salary)
+    .ToListAsync();
+```
+
+Generated SQL conceptually:
+
+```
+SELECT *
+FROM Employees
+ORDER BY Salary DESC;
+```
+
+For multiple sorting conditions, we use `ThenBy()` and `ThenByDescending()`.
+
+```
+var employees = await _context.Employees
+    .OrderBy(e => e.DepartmentId)
+    .ThenByDescending(e => e.Salary)
+    .ToListAsync();
+```
+
+### **Projection using Select()**
+
+Projection means selecting only the required properties instead of retrieving the entire entity.
+
+Example:
+
+```
+var employees = await _context.Employees
+    .Select(e => new
+    {
+        e.Name,
+        e.Salary
+    })
+    .ToListAsync();
+```
+
+Instead of retrieving every column, EF Core selects only the required columns.
+
+Conceptually:
+
+```
+SELECT Name, Salary
+FROM Employees;
+```
+
+Why is projection important?
+
+- Reduces unnecessary data retrieval.
+- Improves query performance.
+- Reduces memory usage.
+- Useful when returning DTOs from Web APIs.
+
+### **What is Include() in EF Core?**
+
+`Include()` is used to load related entities along with the main entity.
+
+Suppose we have two entities:
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+
+    public int DepartmentId { get; set; }
+    public Department Department { get; set; }
+}
+
+public class Department
+{
+    public int Id { get; set; }
+    public string DepartmentName { get; set; }
+}
+```
+
+Now suppose we want employees along with their department details.
+
+```
+var employees = await _context.Employees
+    .Include(e => e.Department)
+    .ToListAsync();
+```
+
+Here:
+
+- Employees are the main entities.
+- Department is the related entity.
+- Include() loads the related Department data.
+
+Conceptually, EF Core may generate a SQL query using a JOIN.
+
+**Important:** `Include()` is commonly associated with eager loading. We will study eager, lazy, and explicit loading separately in the relationships section of our roadmap.
+
+### **Important interview questions**
+
+**Q1. How does LINQ work with EF Core?**
+
+LINQ allows us to write database queries using C# syntax. EF Core translates supported LINQ expressions into SQL and executes them against the database.
+
+**Q2. What is the difference between IQueryable and IEnumerable?**
+
+IQueryable supports expression-tree-based query composition, allowing EF Core to translate supported operations into SQL. IEnumerable represents an enumerable sequence, and operations on materialized collections execute in memory.
+
+**Q3. What is deferred execution?**
+
+Deferred execution means a query is not executed when it is defined. It executes when a terminal operation such as ToListAsync(), FirstOrDefaultAsync(), or CountAsync() is called.
+
+**Q4. What is projection in EF Core?**
+
+Projection means selecting only required properties using Select(), rather than retrieving the complete entity.
+
+**Q5. What is Include() used for?**
+
+Include() is used to load related entities along with the main entity. It is commonly used for eager loading.
+
+**Q6. Does EF Core execute LINQ queries in memory?**
+
+Not necessarily. EF Core translates supported query expressions into SQL and executes them in the database. Operations performed after materialization execute in memory.
+
+**Q7. What happens if EF Core cannot translate a LINQ expression?**
+
+In EF Core 3.0 and later, an untranslatable expression in most query positions causes a runtime exception rather than silently evaluating the entire query on the client. Explicit client evaluation can be requested using methods such as AsEnumerable().
+
+### Common interview traps
+
+1. Where() on an IQueryable does not immediately execute the database query.
+2. ToListAsync() executes and materializes the query.
+3. Filtering before ToListAsync() generally happens in SQL.
+4. Filtering after ToList() happens in memory.
+5. Select() helps retrieve only required columns.
+6. Include() loads related entities; it is not the same as Select().
+7. EF Core does not translate every possible C# method into SQL.
+8. Avoid retrieving entire tables when only a few records are needed.
+
+## **Change Tracking**
+
+### **What is Change Tracking in EF Core?**
+
+Change Tracking is a feature in EF Core that automatically tracks changes made to entity objects.
+
+It helps EF Core identify:
+
+- Which entities are newly added.
+- Which entities have been modified.
+- Which entities have been deleted.
+- Which entities have not changed.
+
+Based on this information, EF Core generates the appropriate SQL commands when we call `SaveChanges()` or `SaveChangesAsync()`.
+
+**In simple terms:** EF Core remembers the original state of an entity and checks whether its properties have changed.
+
+#### **Practical example**
+
+Suppose we have an Employee table:
+
+| Id | Name | Salary |
+| -- | ---- | ------ |
+| 1  | Arun | 40000  |
+| 2  | Ravi | 50000  |
+
+We want to update Arun's salary.
+
+```
+var employee = await _context.Employees
+    .FirstOrDefaultAsync(e => e.Id == 1);
+
+employee.Salary = 60000;
+
+await _context.SaveChangesAsync();
+```
+
+What happens internally?
+
+1. EF Core retrieves Arun from the database.
+2. EF Core starts tracking the Employee entity.
+3. Initially, its state is Unchanged.
+4. We modify the Salary property.
+5. EF Core detects the change.
+6. The entity becomes Modified.
+7. SaveChangesAsync() generates an UPDATE query.
+
+Conceptually, EF Core executes:
+
+```
+UPDATE Employees
+SET Salary = 60000
+WHERE Id = 1;
+```
+
+Notice something important:
+
+**We didn't explicitly call **`Update()`**.**
+
+Why? Because EF Core was already tracking the employee and automatically detected the property change.
+
+### **What are Entity States in EF Core?**
+
+EF Core maintains different states for tracked entities.
+
+There are five important entity states.
+
+| Entity State | Meaning                            |
+| ------------ | ---------------------------------- |
+| Added        | New entity waiting to be inserted  |
+| Unchanged    | Entity has no detected changes     |
+| Modified     | Existing entity has been modified  |
+| Deleted      | Entity is marked for deletion      |
+| Detached     | Entity is not tracked by DbContext |
+
+#### **A. Added**
+
+When we add a new entity:
+
+```
+_context.Employees.Add(employee);
+```
+
+Its state becomes: `Added`
+
+The record will be inserted when `SaveChangesAsync()` is called.
+
+#### **B. Unchanged**
+
+When we retrieve an entity from the database:
+
+```
+var employee = await _context.Employees.FindAsync(1);
+```
+
+Its initial state is generally: `Unchanged`
+
+No changes have been made yet.
+
+#### **C. Modified**
+
+When we modify a tracked entity:
+
+```
+employee.Salary = 70000;
+```
+
+After change detection, its state becomes: `Modified`
+
+EF Core will generate an UPDATE when changes are saved.
+
+#### **D. Deleted**
+
+When we remove an entity:
+
+```
+_context.Employees.Remove(employee);
+```
+
+Its state becomes: `Deleted`
+
+EF Core generates a DELETE when changes are saved.
+
+#### **E. Detached**
+
+When an entity is not being tracked by the current DbContext, its state is:
+
+`Detached`
+
+For example:
+
+```
+var employee = new Employee
+{
+    Id = 1,
+    Name = "Arun"
+};
+```
+
+Simply creating an object does not automatically make it tracked.
+
+**Entity state lifecycle:**
+
+**1. Detached** - Entity is not tracked
+
+**2. Added / Unchanged** - Entity starts being tracked
+
+**3. Modified** - Property changed
+
+**4. Deleted** - Entity removed
+
+After SaveChanges succeeds, Added and Modified entities normally become Unchanged. Deleted entities become Detached.
