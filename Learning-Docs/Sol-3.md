@@ -1759,12 +1759,2598 @@ Simply creating an object does not automatically make it tracked.
 
 **Entity state lifecycle:**
 
-**1. Detached** - Entity is not tracked
+**1. Detached** - Entity is not tracked [level 1]
 
-**2. Added / Unchanged** - Entity starts being tracked
+**2. Added / Unchanged** - Entity starts being tracked [level 2]
 
-**3. Modified** - Property changed
+**3. Modified** - Property changed [level 3]
 
-**4. Deleted** - Entity removed
+**4. Deleted** - Entity removed [level 3]
 
 After SaveChanges succeeds, Added and Modified entities normally become Unchanged. Deleted entities become Detached.
+
+### **How does EF Core detect changes?**
+
+By default, EF Core uses a mechanism called **Snapshot Change Tracking**.
+
+When EF Core starts tracking an entity, it takes a snapshot of its original property values.
+
+Later, when change detection runs, EF Core compares the current property values with the original snapshot.
+
+Example:
+
+Original values:
+
+```
+Name = Arun
+Salary = 40000
+```
+
+Modified values:
+
+```
+Name = Arun
+Salary = 60000
+```
+
+EF Core identifies that Salary has changed. It marks the entity as Modified.
+
+This process is called Snapshot Change Tracking.
+
+**Important:** EF Core normally performs automatic change detection during operations such as `SaveChanges()` and when accessing certain change-tracking APIs. You can also trigger it manually using `ChangeTracker.DetectChanges()`.
+
+### **How can we check an entity's state?**
+
+EF Core provides the `Entry()` method.
+
+Example:
+
+```
+var employee = await _context.Employees.FindAsync(1);
+var state = _context.Entry(employee).State;
+Console.WriteLine(state);
+```
+
+Output:
+
+```
+Unchanged
+```
+
+Now modify the employee:
+
+```
+employee.Salary = 70000;
+_context.ChangeTracker.DetectChanges();
+Console.WriteLine(_context.Entry(employee).State);
+```
+
+Output:
+
+```
+Modified
+```
+
+We can also explicitly change an entity's state:
+
+```
+_context.Entry(employee).State = EntityState.Modified;
+```
+
+This manually marks the entity as Modified.
+
+Be careful: marking an entity as Modified can cause EF Core to update more properties than you intended.
+
+### Why is Change Tracking important?
+
+Change Tracking provides several benefits:
+
+1. Automatically detects entity modifications.
+2. Generates appropriate INSERT, UPDATE, and DELETE statements.
+3. Avoids manually writing update queries for tracked entities.
+4. Helps maintain consistency between application objects and database records.
+5. Supports relationship and entity graph management.
+
+### Important interview questions
+
+Q1. What is Change Tracking in EF Core?
+
+Change Tracking is a feature that tracks entity states and detects modifications made to entities. EF Core uses this information to generate the appropriate database operations when SaveChanges() is called.
+
+Q2. What are the five entity states in EF Core?
+
+Added, Unchanged, Modified, Deleted, and Detached.
+
+Q3. What is the default state of an entity retrieved from the database?
+
+Unchanged, assuming it is retrieved using a tracking query and no modifications have been made.
+
+Q4. How does EF Core detect changes?
+
+By default, EF Core uses Snapshot Change Tracking. It stores original property values and compares them with current values during change detection.
+
+Q5. Is Update() required when modifying a tracked entity?
+
+No. EF Core automatically detects property modifications on tracked entities. Calling SaveChanges() is sufficient.
+
+Q6. What happens to an entity's state after SaveChanges()?
+
+- Added becomes Unchanged.
+- Modified becomes Unchanged.
+- Deleted becomes Detached.
+
+**Q7. What is EntityState.Detached?**
+
+It means the entity is not currently tracked by the DbContext.
+
+**Q8. Can we manually change an entity's state?**
+
+Yes. We can use:
+
+```
+_context.Entry(employee).State = EntityState.Modified;
+```
+
+Common interview traps
+
+- Retrieving an entity using a normal tracking query generally starts tracking it.
+- Creating a C# object does not automatically make it tracked.
+- Modifying a tracked entity does not require calling Update().
+- SaveChangesAsync() automatically performs change detection by default.
+- AsNoTracking() queries do not track returned entities by default.
+- Change Tracking is managed by DbContext.
+- After successfully saving changes, Modified entities normally become Unchanged.
+
+## **Entity States in EF Core**
+
+### **What are Entity States?**
+
+Entity States tell EF Core the current status of an entity being tracked by DbContext.
+
+EF Core provides an enum called `EntityState`.
+
+```
+public enum EntityState
+{
+    Detached,
+    Unchanged,
+    Deleted,
+    Modified,
+    Added
+}
+```
+
+Let's understand each state with practical examples.
+
+#### **A. Added**
+
+Indicates that a new entity needs to be inserted into the database.
+
+```
+var employee = new Employee
+{
+    Name = "Arun",
+    Salary = 40000
+};
+
+_context.Employees.Add(employee);
+
+Console.WriteLine(_context.Entry(employee).State);
+```
+
+Output:
+
+```
+Added
+```
+
+When we call:
+
+```
+await _context.SaveChangesAsync();
+```
+
+EF Core executes an INSERT query.
+
+#### **B. Unchanged**
+
+Indicates that an entity is being tracked but no changes have been detected.
+
+```
+var employee = await _context.Employees.FindAsync(1);
+
+Console.WriteLine(_context.Entry(employee).State);
+```
+
+Output:
+
+```
+Unchanged
+```
+
+This is generally the initial state when retrieving an entity using a tracking query.
+
+#### **C. Modified**
+
+Indicates that an existing entity has been modified.
+
+```
+var employee = await _context.Employees.FindAsync(1);
+
+employee.Salary = 60000;
+
+await _context.SaveChangesAsync();
+```
+
+EF Core detects the modification and marks the entity as Modified.
+
+#### **D. Deleted**
+
+Indicates that an existing entity is marked for deletion.
+
+```
+var employee = await _context.Employees.FindAsync(1);
+
+_context.Employees.Remove(employee);
+
+Console.WriteLine(_context.Entry(employee).State);
+```
+
+Output:
+
+```
+Deleted
+```
+
+The actual DELETE query executes when changes are saved.
+
+#### **E. Detached**
+
+Indicates that an entity is not currently tracked by DbContext.
+
+```
+var employee = new Employee
+{
+    Id = 1,
+    Name = "Arun"
+};
+
+Console.WriteLine(_context.Entry(employee).State);
+```
+
+Output:
+
+```
+Detached
+```
+
+Simply creating an object does not automatically make it tracked.
+
+### **Difference between Add(), Attach(), and Update()**
+
+Important interview question. This is one of the most frequently asked EF Core questions.
+
+All three methods start or modify tracking, but they have different purposes.
+
+#### **A. Add()**
+
+`Add()` marks an entity as Added.
+
+```
+var employee = new Employee
+{
+    Name = "Kumar",
+    Salary = 50000
+};
+
+_context.Employees.Add(employee);
+```
+
+Entity state: `Added`
+
+When SaveChanges() is called, EF Core inserts a new record.
+
+#### **B. Attach()**
+
+`Attach()` starts tracking an entity in the Unchanged state.
+
+```
+var employee = new Employee
+{
+    Id = 1,
+    Name = "Arun",
+    Salary = 40000
+};
+
+_context.Employees.Attach(employee);
+```
+
+Entity state: `Unchanged`
+
+This is useful when we have an existing entity but it is not currently tracked by the DbContext.
+
+For example, an entity may come from an API request or another source.
+
+If we modify a property after attaching it:
+
+```
+employee.Salary = 60000;
+
+await _context.SaveChangesAsync();
+```
+
+EF Core detects the change and updates the database.
+
+**Important:** Attach does not verify that the record actually exists in the database. It starts tracking the object based on the assumption that it represents an existing entity.
+
+#### **C. Update()**
+
+`Update()` marks an entity as Modified.
+
+```
+var employee = new Employee
+{
+    Id = 1,
+    Name = "Arun",
+    Salary = 60000
+};
+
+_context.Employees.Update(employee);
+
+await _context.SaveChangesAsync();
+```
+
+Entity state: `Modified`
+
+EF Core generates an UPDATE operation.
+
+For a disconnected entity, Update() generally marks all mapped properties as modified, potentially overwriting existing database values with default values if the object is incomplete.
+
+### **Add vs Attach vs Update – Comparison**
+
+| Method       | Initial entity state | Database operation on SaveChanges |
+| ------------ | -------------------- | --------------------------------- |
+| `Add()`    | Added                | INSERT                            |
+| `Attach()` | Unchanged            | No operation if unchanged         |
+| `Update()` | Modified             | UPDATE                            |
+
+**Quick memory trick**
+
+**Add()** - INSERT - New entity
+
+**Attach()** - NO CHANGE - Existing entity, initially unchanged
+
+**Update()** - UPDATE - Existing entity, marked modified
+
+**Interview trap:** These methods can also affect related entities in an entity graph. Their state behavior is not always limited to just the root entity.
+
+### **What is ChangeTracker?**
+
+`ChangeTracker` is a property of DbContext that provides access to information about entities being tracked.
+
+Example:
+
+```
+var employee = await _context.Employees.FindAsync(1);
+
+employee.Salary = 70000;
+
+var entries = _context.ChangeTracker.Entries();
+
+foreach (var entry in entries)
+{
+    Console.WriteLine(entry.Entity.GetType().Name);
+    Console.WriteLine(entry.State);
+}
+```
+
+Possible output:
+
+```
+Employee
+Modified
+```
+
+We can also check whether an entity is being tracked:
+
+```
+bool isTracked = _context.Entry(employee).State
+                         != EntityState.Detached;
+```
+
+**Interview point:** ChangeTracker helps us inspect and manage tracked entities.
+
+### Real-world scenario: Updating an entity from an API
+
+Suppose an API receives employee details from a frontend. The entity is not automatically tracked by the current DbContext because it came from the HTTP request.
+
+One approach is:
+
+```
+[HttpPut("{id}")]
+public async Task<IActionResult> UpdateEmployee(
+    int id, Employee employee)
+{
+    if (id != employee.Id)
+        return BadRequest();
+
+    _context.Employees.Update(employee);
+
+    await _context.SaveChangesAsync();
+
+    return NoContent();
+}
+```
+
+However, this approach can overwrite fields that the client did not provide.
+
+A safer approach for many applications is to retrieve the existing entity and update only the allowed properties:
+
+```
+[HttpPut("{id}")]
+public async Task<IActionResult> UpdateEmployee(
+    int id, Employee employee)
+{
+    var existingEmployee = await _context.Employees
+        .FindAsync(id);
+
+    if (existingEmployee == null)
+        return NotFound();
+
+    existingEmployee.Name = employee.Name;
+    existingEmployee.Salary = employee.Salary;
+
+    await _context.SaveChangesAsync();
+
+    return NoContent();
+}
+```
+
+Why is this better?
+
+- The existing entity is already tracked.
+- We update only the intended properties.
+- EF Core detects changes automatically.
+- We avoid accidentally overwriting unrelated fields.
+
+In production APIs, DTOs are commonly used instead of accepting entity classes directly.
+
+### **Important interview questions**
+
+**Q1. What are the five entity states in EF Core?**
+
+Added, Unchanged, Modified, Deleted, and Detached.
+
+**Q2. What is the difference between Add() and Attach()?**
+
+Add() marks an entity as Added, so EF Core inserts it when changes are saved.
+
+Attach() marks an entity as Unchanged, assuming it represents an existing record.
+
+**Q3. What is the difference between Attach() and Update()?**
+
+Attach() initially marks an entity as Unchanged, whereas Update() generally marks it as Modified.
+
+**Q4. Does Update() immediately execute an UPDATE query?**
+
+No. It marks the entity as Modified. The SQL UPDATE executes when SaveChanges() or SaveChangesAsync() is called.
+
+**Q5. What is ChangeTracker?**
+
+ChangeTracker is the DbContext component responsible for tracking entity states and detecting changes.
+
+**Q6. What happens after SaveChanges() for a Deleted entity?**
+
+After successful deletion, the entity becomes Detached.
+
+**Q7. Can Attach() be used for an entity that doesn't exist in the database?**
+
+It can attach the object without checking database existence. However, attaching a nonexistent entity does not insert it. Saving an unchanged attached entity normally performs no INSERT or UPDATE.
+
+### Common interview traps
+
+1. Add() means INSERT, not UPDATE.
+2. Attach() means Unchanged initially.
+3. Update() generally marks all mapped properties as Modified.
+4. Attach() does not check whether the record exists.
+5. Update() does not immediately execute SQL.
+6. ChangeTracker belongs to DbContext.
+7. Updating a tracked entity usually doesn't require calling Update().
+8. Be careful when using Update() with partially populated API request objects.
+
+## **Loading Related Data in EF Core**
+
+In EF Core, related data means data connected through navigation properties.
+
+For example, imagine two tables:
+
+- Department
+- Employee
+
+One department can have many employees.
+
+```
+public class Department
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+
+    public ICollection<Employee> Employees { get; set; }
+}
+
+public class Employee
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+
+    public int DepartmentId { get; set; }
+    public Department Department { get; set; }
+}
+```
+
+When you retrieve a department, you may also want its employees.
+
+EF Core provides three ways to load related data:
+
+1. Eager Loading
+2. Lazy Loading
+3. Explicit Loading
+
+### 1. Eager Loading — Include()
+
+Eager Loading means retrieving the main entity and its related data as part of the same query.
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+    .ToListAsync();
+```
+
+Here:
+
+- Departments retrieves departments.
+- Include() tells EF Core to load related employees.
+- EF Core generally generates SQL using a JOIN (depending on the query and configuration).
+
+To load multiple levels of related data, use `ThenInclude()`:
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+        .ThenInclude(e => e.Address)
+    .ToListAsync();
+```
+
+This loads: `Department → Employees → Address`
+
+**When to use it:** When you already know that you need related data.
+
+### 2. Lazy Loading
+
+Lazy Loading means related data is loaded automatically when you access its navigation property.
+
+For example:
+
+```
+var department = await _context.Departments
+    .FirstAsync();
+
+var employees = department.Employees;
+```
+
+When `department.Employees` is accessed, EF Core can automatically execute another database query.
+
+To use proxy-based lazy loading, configure the package and options:
+
+```
+dotnet add package Microsoft.EntityFrameworkCore.Proxies
+```
+
+```
+services.AddDbContext<AppDbContext>(options =>
+    options
+        .UseLazyLoadingProxies()
+        .UseSqlServer(connectionString));
+```
+
+Navigation properties must generally be `virtual`, and the entity classes must be inheritable.
+
+```
+public virtual ICollection<Employee> Employees { get; set; }
+```
+
+Important: Lazy Loading can cause the N+1 query problem.
+
+For example, if you retrieve 100 departments and access employees for each department, EF Core may execute:
+
+- 1 query to retrieve departments.
+- 100 additional queries to retrieve employees.
+
+That's 101 queries!
+
+**When to use it:** When related data is needed occasionally and you understand the additional-query behavior.
+
+### 3. Explicit Loading
+
+Explicit Loading means manually requesting related data when you decide it is needed.
+
+```
+var department = await _context.Departments
+    .FirstAsync();
+
+await _context.Entry(department)
+    .Collection(d => d.Employees)
+    .LoadAsync();
+```
+
+For a reference navigation property:
+
+```
+await _context.Entry(employee)
+    .Reference(e => e.Department)
+    .LoadAsync();
+```
+
+Unlike Lazy Loading, EF Core does not automatically load the relationship when you access the property. You explicitly call `LoadAsync()`.
+
+**When to use it:** When you want control over exactly when related data is retrieved.
+
+### **Comparison: Eager vs Lazy vs Explicit**
+
+| Feature          | Eager              | Lazy               | Explicit        |
+| ---------------- | ------------------ | ------------------ | --------------- |
+| How it loads     | With initial query | On property access | Manual request  |
+| Method           | `Include()`      | Automatic          | `LoadAsync()` |
+| Control          | Before query       | Automatic          | Manual          |
+| N+1 risk         | Possible           | High               | Possible        |
+| Additional setup | No                 | Yes, for proxies   | No              |
+
+### **Important interview questions**
+
+**Q1. What is the difference between Eager Loading and Lazy Loading?**
+
+Eager Loading retrieves related data along with the main entity using `Include()`. Lazy Loading retrieves related data automatically when the navigation property is accessed.
+
+**Q2. What is Explicit Loading?**
+
+Explicit Loading allows developers to manually load related entities using `DbContext.Entry()` and `LoadAsync()`.
+
+**Q3. Which loading approach is generally preferred in Web APIs?**
+
+Eager Loading is often a good choice because the required relationships are clear in the query. It also helps avoid unexpected database queries during response serialization.
+
+**Q4. Does **`Include()`** always generate a SQL JOIN?**
+
+Not necessarily. EF Core can use a single query with JOINs or split queries, depending on configuration and query options.
+
+For example:
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+    .AsSplitQuery()
+    .ToListAsync();
+```
+
+`AsSplitQuery()` executes multiple SQL queries instead of one large JOIN query. This can help avoid duplicated data in certain complex relationships.
+
+Interview trap: N+1 Query problem
+
+Lazy Loading is convenient, but accessing navigation properties inside loops or during serialization can trigger many unexpected database queries. Always be aware of the N+1 problem.
+
+## **AsNoTracking() in EF Core**
+
+### What is AsNoTracking()?
+
+By default, EF Core tracks entities retrieved from the database.
+
+It keeps track of:
+
+- The entity's original values.
+- Changes made to its properties.
+- The entity's current state.
+
+When you call `SaveChanges()`, EF Core uses this information to identify changes and generate SQL.
+
+But what if you're only retrieving data and displaying it? You don't need change tracking in that case.
+
+That's where `AsNoTracking()` comes in. It tells EF Core not to track the returned entities.
+
+### **Example**
+
+#### **Without AsNoTracking:**
+
+```
+var employees = await _context.Employees
+    .ToListAsync();
+```
+
+EF Core tracks the retrieved employees by default.
+
+#### **With AsNoTracking:**
+
+```
+var employees = await _context.Employees
+    .AsNoTracking()
+    .ToListAsync();
+```
+
+EF Core retrieves the employees without tracking them.
+
+### Why use AsNoTracking()?
+
+It can improve performance for read-only queries because EF Core doesn't need to maintain change-tracking information for the returned entities.
+
+Common use cases:
+
+- GET APIs.
+- Reports.
+- Dashboards.
+- Read-only screens.
+- Data exports.
+
+### **What happens if you modify an entity retrieved using AsNoTracking()?**
+
+Consider:
+
+```
+var employee = await _context.Employees
+    .AsNoTracking()
+    .FirstAsync(e => e.Id == 1);
+
+employee.Name = "John";
+await _context.SaveChangesAsync();
+```
+
+**Will the database be updated?** No. Because the entity isn't tracked, EF Core doesn't automatically detect that modification.
+
+If you want to update it, you must attach it or use another tracked entity.
+
+For example:
+
+```
+_context.Employees.Update(employee);
+await _context.SaveChangesAsync();
+```
+
+Be careful: `Update()` generally marks all mapped properties as modified. This can unintentionally overwrite database values if the object contains incomplete data.
+
+A safer approach for many update scenarios is to fetch the existing entity as tracked and modify only the required properties.
+
+### **AsNoTracking() vs AsTracking()**
+
+| Feature                                          | AsTracking()            | AsNoTracking()    |
+| ------------------------------------------------ | ----------------------- | ----------------- |
+| Tracks entities                                  | Yes                     | No                |
+| Detects property changes                         | Yes                     | No                |
+| SaveChanges automatically persists modifications | Yes                     | No                |
+| Memory overhead                                  | Generally higher        | Generally lower   |
+| Typical use                                      | Insert/update workflows | Read-only queries |
+
+`AsTracking()` explicitly enables tracking, even if the context has been configured with no-tracking queries by default.
+
+### **Global No-Tracking Configuration**
+
+You can configure a DbContext to use no-tracking queries by default:
+
+```
+services.AddDbContext<AppDbContext>(options =>
+    options
+        .UseSqlServer(connectionString)
+        .UseQueryTrackingBehavior(
+            QueryTrackingBehavior.NoTracking));
+```
+
+If a particular query needs tracking, use:
+
+```
+var employee = await _context.Employees
+    .AsTracking()
+    .FirstAsync(e => e.Id == 1);
+```
+
+### **AsNoTrackingWithIdentityResolution()**
+
+There is another useful method:
+
+```
+var departments = await _context.Departments
+    .AsNoTrackingWithIdentityResolution()
+    .Include(d => d.Employees)
+    .ToListAsync();
+```
+
+It doesn't track entities in the normal DbContext change tracker, but it uses temporary identity resolution to avoid creating duplicate entity instances for the same database identity within the query results.
+
+This is useful when loading related data that may reference the same entity multiple times.
+
+### **Important interview questions**
+
+**Q1. What is AsNoTracking() in EF Core?**
+
+It retrieves entities without enabling change tracking, making it useful for read-only queries.
+
+**Q2. Does AsNoTracking() improve performance?**
+
+It can improve read-query performance and reduce memory overhead because EF Core doesn't maintain normal change-tracking information.
+
+**Q3. Can we update an entity retrieved using AsNoTracking()?**
+
+Yes, but we must attach or explicitly mark it for update, or fetch a tracked entity and modify it.
+
+**Q4. Is AsNoTracking() enabled by default?**
+
+No. Tracking is the default behavior for entity queries unless the context's query tracking behavior is configured otherwise.
+
+**Q5. What is the difference between AsNoTracking() and AsNoTrackingWithIdentityResolution()?**
+
+Both avoid normal DbContext tracking. The second additionally resolves repeated entity identities within the query results.
+
+Interview trap: `AsNoTracking()` does not mean that EF Core cannot execute SQL or retrieve data. It only disables normal change tracking for the returned entities.
+
+## **Transactions in EF Core**
+
+### **What is a transaction?**
+
+A transaction is a group of database operations that are treated as a single unit.
+
+The main principle is ACID:
+
+- Atomicity: Either all operations succeed or none are applied.
+- Consistency: Data remains valid according to database rules.
+- Isolation: Concurrent transactions should not interfere improperly.
+- Durability: Once committed, changes are persisted.
+
+### **Does EF Core automatically use transactions?**
+
+Yes. An important interview point:
+
+When you call `SaveChanges()` or `SaveChangesAsync()`, EF Core automatically wraps multiple database changes in a transaction when the database provider supports transactions.
+
+Example:
+
+```
+var employee1 = new Employee
+{
+    Name = "John"
+};
+
+var employee2 = new Employee
+{
+    Name = "David"
+};
+
+_context.Employees.Add(employee1);
+_context.Employees.Add(employee2);
+
+await _context.SaveChangesAsync();
+```
+
+Both inserts are normally executed within one transaction.
+
+If one operation fails, the transaction is rolled back, so the changes from that `SaveChangesAsync()` call aren't partially committed.
+
+**Important:** This automatic transaction applies to a single `SaveChanges()` call. It doesn't automatically combine multiple separate calls into one transaction.
+
+### **Why do we need manual transactions?**
+
+Suppose you're transferring money between two bank accounts.
+
+You need to:
+
+1. Deduct ₹1,000 from Account A.
+2. Add ₹1,000 to Account B.
+
+Both operations must succeed together. If money is deducted but not added to the second account, the data becomes inconsistent.
+
+We can use a manual transaction.
+
+### **How to implement a transaction in EF Core**
+
+EF Core provides `BeginTransactionAsync()`, `CommitAsync()`, and `RollbackAsync()`.
+
+```
+using var transaction =
+    await _context.Database.BeginTransactionAsync();
+
+try
+{
+    var accountA = await _context.Accounts.FindAsync(1);
+    var accountB = await _context.Accounts.FindAsync(2);
+
+    accountA.Balance -= 1000;
+    accountB.Balance += 1000;
+
+    await _context.SaveChangesAsync();
+
+    await transaction.CommitAsync();
+}
+catch
+{
+    await transaction.RollbackAsync();
+    throw;
+}
+```
+
+Explanation:
+
+- BeginTransactionAsync() starts the transaction.
+- SaveChangesAsync() sends the changes to the database.
+- CommitAsync() permanently commits the transaction.
+- RollbackAsync() cancels the uncommitted database changes.
+- throw propagates the exception to the caller.
+
+The `using` statement ensures the transaction is disposed.
+
+### **Can we have multiple SaveChanges() calls in one transaction?**
+
+Yes. This is one of the most important reasons to use manual transactions.
+
+```
+await using var transaction =
+    await _context.Database.BeginTransactionAsync();
+
+try
+{
+    _context.Employees.Add(new Employee
+    {
+        Name = "John"
+    });
+
+    await _context.SaveChangesAsync();
+
+    _context.Departments.Add(new Department
+    {
+        Name = "IT"
+    });
+
+    await _context.SaveChangesAsync();
+
+    await transaction.CommitAsync();
+}
+catch
+{
+    await transaction.RollbackAsync();
+    throw;
+}
+```
+
+Even though there are two `SaveChangesAsync()` calls, both belong to the same manually managed transaction.
+
+If the second operation fails and the transaction is rolled back, the first operation is rolled back too.
+
+### **Transaction vs SaveChanges()**
+
+| Feature                                       | SaveChanges()                  | Manual Transaction   |
+| --------------------------------------------- | ------------------------------ | -------------------- |
+| Creates transaction automatically             | Yes, when supported and needed | Explicitly started   |
+| Multiple operations in one call               | Yes                            | Yes                  |
+| Multiple SaveChanges calls in one transaction | No, not automatically          | Yes                  |
+| Commit/rollback control                       | Automatic                      | Developer controlled |
+
+### Important interview questions
+
+Q1. Does EF Core support transactions?
+
+Yes. EF Core supports database transactions through Database.BeginTransaction() and related APIs.
+
+Q2. Does SaveChanges() automatically create a transaction?
+
+Yes. When supported by the provider, EF Core uses a transaction for the changes in a single SaveChanges() call.
+
+Q3. Why do we need manual transactions?
+
+When multiple database operations or multiple SaveChanges() calls must succeed or fail together.
+
+Q4. What happens if an exception occurs before CommitAsync()?
+
+If the transaction is rolled back, its uncommitted database changes are discarded.
+
+Q5. What is the difference between Commit and Rollback?
+
+- Commit permanently applies the transaction's changes.
+- Rollback cancels its uncommitted changes.
+
+Interview traps
+
+- Don't assume multiple SaveChangesAsync() calls automatically belong to one transaction.
+- Don't call CommitAsync() before all required operations succeed.
+- Don't swallow exceptions after rollback; normally rethrow them or handle them appropriately.
+- A database transaction cannot automatically roll back external operations such as sending an email or calling another API.
+
+## **Concurrency Handling in EF Core**
+
+### What is concurrency?
+
+Concurrency occurs when multiple users or processes access and modify the same database record at the same time. Let's understand with an example.
+
+Suppose an employee's salary is ₹50,000.
+
+Two users open the same employee record:
+
+- User A reads salary: ₹50,000.
+- User B reads salary: ₹50,000.
+
+Then:
+
+- User A changes salary to ₹55,000 and saves.
+- User B changes salary to ₹60,000 and saves.
+
+User B's update may overwrite User A's change. This is called a **lost update problem**.
+
+EF Core provides concurrency handling to help prevent this.
+
+### Types of concurrency handling
+
+There are two commonly discussed approaches:
+
+1. Optimistic concurrency
+2. Pessimistic concurrency
+
+#### **Optimistic concurrency**
+
+Assumes conflicts are uncommon. It allows multiple users to read data, but checks whether the data has changed before updating it.
+
+EF Core supports this through concurrency tokens.
+
+#### **Pessimistic concurrency**
+
+Locks database records to prevent other transactions from modifying them while a transaction holds the lock.
+
+This is generally implemented using database-specific locking mechanisms and transaction isolation levels. EF Core doesn't provide one universal API for pessimistic locking.
+
+### **What is a Concurrency Token?**
+
+A concurrency token is a property EF Core checks when updating or deleting an entity.
+
+If the value has changed since the entity was read, EF Core detects a conflict.
+
+For example:
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; }
+
+    public decimal Salary { get; set; }
+
+    [ConcurrencyCheck]
+    public decimal SalaryVersion { get; set; }
+}
+```
+
+When EF Core updates this entity, it includes the original `SalaryVersion` value in the SQL `WHERE` condition.
+
+Conceptually:
+
+```
+UPDATE Employees
+SET Salary = 60000
+WHERE Id = 1 AND SalaryVersion = 50000;
+```
+
+If another user has changed `SalaryVersion`, the update affects zero rows.
+
+EF Core then throws a `DbUpdateConcurrencyException`.
+
+**Important:** The application must update the concurrency token whenever appropriate. A manually managed token is not automatically changed just because it has `[ConcurrencyCheck]`.
+
+### **What is RowVersion?**
+
+In SQL Server, `rowversion` is a database-generated binary value that changes whenever the row is updated.
+
+It is commonly used for optimistic concurrency.
+
+Example:
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; }
+
+    public decimal Salary { get; set; }
+
+    [Timestamp]
+    public byte[] RowVersion { get; set; }
+}
+```
+
+Alternatively, configure it using Fluent API:
+
+```
+modelBuilder.Entity<Employee>()
+    .Property(e => e.RowVersion)
+    .IsRowVersion();
+```
+
+SQL Server automatically generates a new rowversion value when the record changes.
+
+EF Core uses the original rowversion value when updating the record.
+
+Conceptually:
+
+```
+UPDATE Employees
+SET Salary = 60000
+WHERE Id = 1 AND RowVersion = @OriginalRowVersion;
+```
+
+If the rowversion no longer matches, the update affects zero rows and EF Core throws `DbUpdateConcurrencyException`.
+
+**Note:** SQL Server's `rowversion` is not a date or time. It is a database-generated binary version value. Other database providers may implement concurrency tokens differently.
+
+### **How to handle DbUpdateConcurrencyException**
+
+Example:
+
+```
+try
+{
+    employee.Salary = 60000;
+
+    await _context.SaveChangesAsync();
+}
+catch (DbUpdateConcurrencyException)
+{
+    // Handle concurrency conflict
+}
+```
+
+In a real application, you need a clear conflict-resolution strategy.
+
+Common approaches:
+
+- Client wins: Apply the current user's changes over the latest database values.
+- Database wins: Discard the user's changes and use the latest database values.
+- Merge: Compare both versions and combine changes where possible.
+- Ask the user: Display a conflict message and let the user decide.
+
+### Important interview questions
+
+Q1. What is concurrency in EF Core?
+
+Concurrency occurs when multiple users or processes attempt to modify the same data simultaneously.
+
+Q2. What is optimistic concurrency?
+
+It allows multiple users to work with the same data but checks for changes before updating, preventing silent overwrites.
+
+Q3. What is a concurrency token?
+
+A property EF Core checks during updates or deletes to detect whether the database record has changed since it was retrieved.
+
+Q4. What is RowVersion?
+
+In SQL Server, it is a database-generated binary value that changes whenever a row is updated. It is commonly used for optimistic concurrency.
+
+Q5. What exception does EF Core throw when a concurrency conflict occurs?
+
+DbUpdateConcurrencyException.
+
+Q6. Is [Timestamp] the same as [ConcurrencyCheck]?
+
+Both configure concurrency checking, but they work differently:
+
+- [ConcurrencyCheck] marks a property as a concurrency token.
+- [Timestamp] configures a database-generated timestamp/rowversion-style concurrency token. With SQL Server, this maps to rowversion.
+
+Interview traps
+
+- RowVersion is not a date/time timestamp.
+- [ConcurrencyCheck] does not automatically generate a new value for your manually managed property.
+- DbUpdateConcurrencyException is different from DbUpdateException.
+- Optimistic concurrency detects conflicts; it does not automatically resolve them.
+
+## **Raw SQL Queries in EF Core**
+
+### **What are Raw SQL Queries?**
+
+EF Core allows us to execute SQL queries directly instead of writing everything using LINQ.
+
+Normally, we write:
+
+```
+var employees = await _context.Employees
+    .Where(e => e.Salary > 50000)
+    .ToListAsync();
+```
+
+EF Core translates this LINQ query into SQL.
+
+But sometimes we may already have a SQL query that we want to execute directly.
+
+For that, EF Core provides Raw SQL APIs.
+
+Common methods:
+
+1. FromSql() – retrieve entity data using SQL.
+2. ExecuteSql() – execute SQL commands that don't return entity results.
+3. SqlQuery() – retrieve scalar or unmapped result types (supported in EF Core 8+).
+
+### **FromSql() — Retrieve Data**
+
+Suppose we want to retrieve employees whose salary is greater than ₹50,000.
+
+```
+var employees = await _context.Employees
+    .FromSql($"SELECT * FROM Employees WHERE Salary > {50000}")
+    .ToListAsync();
+```
+
+Here:
+
+- FromSql() executes the SQL query.
+- The result is mapped to the Employee entity.
+- ToListAsync() executes and retrieves the results.
+
+**Important:** `FromSql()` uses an interpolated SQL string that parameterizes values safely.
+
+In older EF Core versions, you may see `FromSqlInterpolated()` instead.
+
+### **ExecuteSql() — INSERT, UPDATE, DELETE**
+
+Suppose we want to update an employee's salary directly using SQL.
+
+```
+var rowsAffected = await _context.Database
+    .ExecuteSqlAsync(
+        $"UPDATE Employees SET Salary = {60000} WHERE Id = {1}");
+```
+
+This executes the SQL command directly.
+
+It returns the number of affected rows.
+
+Other examples include:
+
+```
+await _context.Database.ExecuteSqlAsync(
+    $"DELETE FROM Employees WHERE Id = {1}");
+```
+
+**Important:** `ExecuteSqlAsync()` does not automatically update the state of entities already tracked by the DbContext.
+
+If you previously loaded an employee into the context, its in-memory values may now be stale.
+
+### **What is SqlQuery()?**
+
+EF Core 8 introduced `SqlQuery()` for querying scalar and unmapped result types.
+
+For example, retrieving a scalar value:
+
+```
+var count = await _context.Database
+    .SqlQuery<int>($"SELECT COUNT(*) AS Value FROM Employees")
+    .SingleAsync();
+```
+
+This is useful when the result isn't an entity in your DbContext model.
+
+**Raw SQL vs LINQ**
+
+| Feature              | LINQ                     | Raw SQL                           |
+| -------------------- | ------------------------ | --------------------------------- |
+| Query writing        | C# expressions           | SQL                               |
+| SQL generation       | EF Core generates SQL    | Developer writes SQL              |
+| Database portability | Usually better           | Can be database-specific          |
+| Complex SQL          | Sometimes difficult      | More direct                       |
+| SQL injection safety | Parameterized by EF Core | Depends on how SQL is constructed |
+
+### **SQL Injection — Important Interview Concept**
+
+Consider this unsafe example:
+
+```
+var sql = "SELECT * FROM Employees WHERE Name = '" 
+          + employeeName + "'";
+
+var employees = await _context.Employees
+    .FromSqlRaw(sql)
+    .ToListAsync();
+```
+
+If a user supplies malicious SQL as `employeeName`, the query can be manipulated.
+
+This is called **SQL Injection**.
+
+Use parameterized SQL instead:
+
+```
+var employees = await _context.Employees
+    .FromSql($"SELECT * FROM Employees WHERE Name = {employeeName}")
+    .ToListAsync();
+```
+
+Or use `FromSqlRaw()` with parameters:
+
+```
+var employees = await _context.Employees
+    .FromSqlRaw(
+        "SELECT * FROM Employees WHERE Name = {0}",
+        employeeName)
+    .ToListAsync();
+```
+
+**Remember:** Never concatenate untrusted user input directly into SQL.
+
+### Important limitations
+
+- Entity queries using FromSql() must return all mapped properties required by that entity.
+- The SQL must return the mapped column names expected by EF Core.
+- FromSql() queries on entity types are tracking by default unless you use AsNoTracking().
+- Raw SQL can reduce database portability.
+- Raw SQL does not automatically synchronize already tracked entities after direct updates.
+
+### Important interview questions
+
+Q1. Why do we use Raw SQL in EF Core?
+
+When we need more control over SQL, use database-specific features, or execute complex queries that are difficult to express using LINQ.
+
+Q2. What is the difference between FromSql() and ExecuteSql()?
+
+- FromSql() retrieves query results.
+- ExecuteSql() executes commands such as INSERT, UPDATE, and DELETE and returns affected row count.
+
+**Q3. Does FromSql() support LINQ operations?**
+
+Yes. You can compose additional LINQ operations over composable SQL queries.
+
+```
+var employees = await _context.Employees
+    .FromSql($"SELECT * FROM Employees")
+    .Where(e => e.Salary > 50000)
+    .ToListAsync();
+```
+
+**Q4. How do you prevent SQL Injection in EF Core?**
+
+Use parameterized queries such as `FromSql()` or parameterized `FromSqlRaw()`. Avoid concatenating user input into SQL strings.
+
+**Q5. Does ExecuteSql() update EF Core change tracking automatically?**
+
+No. Direct SQL execution does not automatically synchronize entities already tracked by the DbContext.
+
+Interview traps
+
+- FromSql() is for retrieving results, not directly executing arbitrary update commands.
+- ExecuteSql() doesn't return the retrieved records; it returns the affected row count.
+- FromSqlRaw() is not inherently unsafe. It becomes unsafe when untrusted input is concatenated into the SQL string.
+- FromSql() does not mean EF Core stops tracking entities.
+
+## **EF Core Performance Optimization**
+
+### **Use **`AsNoTracking()`** for Read-Only Queries**
+
+By default, EF Core tracks retrieved entities. If you only need to display data, tracking is unnecessary.
+
+**Without AsNoTracking:**
+
+```
+var employees = await _context.Employees
+    .ToListAsync();
+```
+
+**With AsNoTracking:**
+
+```
+var employees = await _context.Employees
+    .AsNoTracking()
+    .ToListAsync();
+```
+
+Benefits:
+
+- Reduces change-tracking overhead.
+- Can reduce memory usage.
+- Improves performance for suitable read-only queries.
+
+**Interview point:** Use `AsNoTracking()` for read-only GET APIs.
+
+### **Use Projection with**`Select()`
+
+Suppose your Employee table has 20 columns, but your API only needs employee ID and name.
+
+Instead of retrieving every column:
+
+```
+var employees = await _context.Employees
+    .ToListAsync();
+```
+
+Use projection:
+
+```
+var employees = await _context.Employees
+    .Select(e => new
+    {
+        e.Id,
+        e.Name
+    })
+    .ToListAsync();
+```
+
+EF Core retrieves only the required columns.
+
+Benefits:
+
+- Less data transferred from the database.
+- Less memory usage.
+- Better performance for many read scenarios.
+
+You can also project directly into a DTO:
+
+```
+var employees = await _context.Employees
+    .Select(e => new EmployeeDto
+    {
+        Id = e.Id,
+        Name = e.Name
+    })
+    .ToListAsync();
+```
+
+### Avoid N+1 Query Problems
+
+Suppose you retrieve 100 departments and then access the employees of each department using Lazy Loading.
+
+EF Core might execute:
+
+- 1 query to retrieve departments.
+- 100 additional queries to retrieve employees.
+
+Total: 101 queries. This is the **N+1 Query Problem**.
+
+A common solution is Eager Loading:
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+    .ToListAsync();
+```
+
+However, for some scenarios, projection into DTOs may be even more efficient.
+
+### **Use Pagination**
+
+Avoid retrieving thousands or millions of records at once.
+
+Instead, retrieve records in smaller batches.
+
+```
+int pageNumber = 1;
+int pageSize = 10;
+
+var employees = await _context.Employees
+    .OrderBy(e => e.Id)
+    .Skip((pageNumber - 1) * pageSize)
+    .Take(pageSize)
+    .ToListAsync();
+```
+
+Here:
+
+- Skip() skips previously retrieved records.
+- Take() retrieves the required number of records.
+
+For very large datasets or deep pagination, consider **keyset pagination** instead of large offsets.
+
+### **Use Asynchronous Methods**
+
+Use asynchronous database operations in ASP.NET Core applications.
+
+```
+var employees = await _context.Employees
+    .ToListAsync();
+```
+
+Other examples:
+
+```
+await _context.SaveChangesAsync();
+
+var employee = await _context.Employees
+    .FirstOrDefaultAsync(e => e.Id == 1);
+```
+
+Benefits:
+
+- Frees the request thread while waiting for database I/O.
+- Helps server scalability under concurrent requests.
+
+**Important interview point:** Async doesn't necessarily make one database query execute faster. It helps application scalability by avoiding blocking threads during I/O.
+
+### **Avoid Unnecessary**`Include()`
+
+Consider:
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+        .ThenInclude(e => e.Address)
+    .ToListAsync();
+```
+
+If you only need department names, loading employees and addresses is unnecessary.
+
+Instead:
+
+```
+var departments = await _context.Departments
+    .Select(d => new
+    {
+        d.Id,
+        d.Name
+    })
+    .ToListAsync();
+```
+
+Load only the data your application actually needs.
+
+### **Use Database Indexes**
+
+Indexes improve the performance of database searches and filtering.
+
+For example, if your application frequently searches employees by email:
+
+```
+modelBuilder.Entity<Employee>()
+    .HasIndex(e => e.Email);
+```
+
+This creates an index on the Email column when the corresponding migration is applied.
+
+**Important:** Indexes improve certain read queries but can add overhead to INSERT, UPDATE, and DELETE operations.
+
+### **Avoid Multiple Database Calls When Unnecessary**
+
+Consider:
+
+```
+var employees = await _context.Employees.ToListAsync();
+
+var activeEmployees = employees
+    .Where(e => e.IsActive)
+    .ToList();
+```
+
+This retrieves all employees and filters them in memory.
+
+Better:
+
+```
+var activeEmployees = await _context.Employees
+    .Where(e => e.IsActive)
+    .ToListAsync();
+```
+
+The filtering happens in the database.
+
+### **Use Compiled Queries for Frequently Executed Queries**
+
+EF Core normally processes LINQ expressions to prepare database queries.
+
+For frequently executed queries, compiled queries can reduce EF Core query-processing overhead.
+
+```
+private static readonly Func<AppDbContext, int, Employee?>
+    GetEmployee =
+        EF.CompileQuery(
+            (AppDbContext context, int id) =>
+                context.Employees
+                    .FirstOrDefault(e => e.Id == id));
+```
+
+Usage:
+
+```
+var employee = GetEmployee(_context, 1);
+```
+
+**Interview point:** Compiled queries can help with frequently executed query shapes, but they are not automatically beneficial for every application. Measure before using them.
+
+### **Performance Optimization Summary**
+
+| Technique                 | Benefit                           |
+| ------------------------- | --------------------------------- |
+| `AsNoTracking()`        | Reduces tracking overhead         |
+| `Select()`projection    | Retrieves only required columns   |
+| Avoid N+1                 | Reduces database round trips      |
+| Pagination                | Limits retrieved records          |
+| Async methods             | Improves scalability              |
+| Avoid unnecessary Include | Prevents loading unused data      |
+| Database indexes          | Improves suitable searches        |
+| Filter in SQL             | Reduces data transferred          |
+| Compiled queries          | Reduces query-processing overhead |
+
+### **Important interview questions**
+
+**Q1. How do you improve EF Core performance?**
+
+Use no-tracking queries for read-only operations, projection, pagination, indexes, asynchronous methods, and avoid unnecessary database calls and N+1 queries.
+
+**Q2. Does async improve query execution speed?**
+
+Not necessarily. It improves scalability by allowing threads to handle other work while waiting for database operations.
+
+**Q3. Why is Select() useful for performance?**
+
+It retrieves only the required columns instead of materializing complete entities.
+
+**Q4. What is the N+1 problem?**
+
+It occurs when one query retrieves a collection of parent records and additional queries are executed for each parent to retrieve related data.
+
+**Q5. Do indexes always improve performance?**
+
+No. They improve certain read operations but require storage and can slow down write operations.
+
+**Q6. What is compiled query in EF Core?**
+
+A compiled query is a precompiled LINQ query that can reduce repeated query-processing overhead.
+
+### Interview traps
+
+- Async doesn't automatically make SQL execute faster.
+- AsNoTracking() is not a replacement for projection.
+- Include() is not always the best solution; DTO projection may be more efficient.
+- Too many indexes can hurt write performance.
+- Don't optimize blindly. Check generated SQL and measure actual query performance.
+
+## **N+1 Query Problem in EF Core**
+
+### What is the N+1 Query Problem?
+
+It occurs when an application executes:
+
+- One query to retrieve a collection of records.
+- An additional query for each record to retrieve its related data.
+
+For example, suppose we have:
+
+- 10 departments.
+- Each department has multiple employees.
+
+We retrieve all departments and then access their employees individually.
+
+### **Example of N+1 Problem**
+
+Consider:
+
+```
+var departments = await _context.Departments
+    .ToListAsync();
+
+foreach (var department in departments)
+{
+    var employees = department.Employees;
+}
+```
+
+Assume Lazy Loading is enabled.
+
+What happens?
+
+1. First query retrieves all departments.
+2. When department.Employees is accessed, EF Core executes another query.
+3. This happens for every department.
+
+If there are 10 departments: **Total database queries -> 1 + 10 = 11 :** 1 parent query + 10 related-data queries
+
+If there are 1,000 departments, the application might execute 1,001 queries.
+
+This can significantly affect performance.
+
+### **How to Fix the N+1 Problem?**
+
+There are several approaches.
+
+#### **Approach 1: Eager Loading using Include()**
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+    .ToListAsync();
+```
+
+EF Core can retrieve departments and employees using a single SQL query with JOINs.
+
+This avoids executing a separate query for every department.
+
+#### **Approach 2: Projection using Select()**
+
+Often, this is a better approach for Web APIs because you retrieve only the data required.
+
+```
+var departments = await _context.Departments
+    .Select(d => new DepartmentDto
+    {
+        Id = d.Id,
+        Name = d.Name,
+
+        Employees = d.Employees.Select(e => new EmployeeDto
+        {
+            Id = e.Id,
+            Name = e.Name
+        }).ToList()
+    })
+    .ToListAsync();
+```
+
+EF Core translates supported parts of this projection into SQL.
+
+#### **Approach 3: Disable Lazy Loading**
+
+If Lazy Loading isn't required, avoid enabling it unnecessarily.
+
+This prevents navigation-property access from silently triggering additional database queries.
+
+### **How to Identify the N+1 Problem?**
+
+You can inspect the SQL generated by EF Core.
+
+Use:
+
+```
+var query = _context.Departments
+    .Include(d => d.Employees);
+
+Console.WriteLine(query.ToQueryString());
+```
+
+`ToQueryString()` displays the SQL for the LINQ query. It doesn't execute the query.
+
+You can also enable EF Core logging:
+
+```
+services.AddDbContext<AppDbContext>(options =>
+    options
+        .UseSqlServer(connectionString)
+        .LogTo(Console.WriteLine, LogLevel.Information));
+```
+
+This helps identify repeated database queries.
+
+### **Does Include() Always Solve Performance Problems?**
+
+No.
+
+Consider loading multiple collections:
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+    .Include(d => d.Projects)
+    .ToListAsync();
+```
+
+If a department has 10 employees and 5 projects, JOINs can produce up to 50 combinations for that department.
+
+This is called **Cartesian explosion**.
+
+One possible solution:
+
+```
+var departments = await _context.Departments
+    .Include(d => d.Employees)
+    .Include(d => d.Projects)
+    .AsSplitQuery()
+    .ToListAsync();
+```
+
+`AsSplitQuery()` retrieves the related collections using separate SQL queries instead of one large JOIN query.
+
+It can reduce duplicated data, but it also introduces additional database round trips.
+
+### **Important Interview Questions**
+
+**Q1. What is the N+1 query problem?**
+
+It occurs when one query retrieves parent records and additional queries are executed for each parent to retrieve related records.
+
+**Q2. Why does Lazy Loading cause the N+1 problem?**
+
+Because accessing navigation properties can automatically trigger separate database queries for each entity.
+
+**Q3. How can you solve the N+1 problem?**
+
+Use Eager Loading with `Include()`, projection with `Select()`, or avoid unnecessary Lazy Loading.
+
+**Q4. Is Include() always better than Lazy Loading?**
+
+Not necessarily. It depends on the required data and query shape. Projection can be more efficient when only selected fields are needed.
+
+**Q5. What is Cartesian explosion?**
+
+It happens when JOINs across multiple collection relationships produce many duplicated combinations of rows, increasing the amount of data returned.
+
+**Q6. What is AsSplitQuery()?**
+
+It instructs EF Core to retrieve related collections using separate SQL queries instead of combining everything into one large JOIN query.
+
+### Interview trap
+
+N+1 and Cartesian explosion are different problems:
+
+- N+1: Too many separate database queries.
+- Cartesian explosion: Too much duplicated data from JOINs.
+
+`Include()` can help with N+1, but multiple collection includes can introduce Cartesian explosion.
+
+## **Repository Pattern and Unit of Work**
+
+### **What is the Repository Pattern?**
+
+The Repository Pattern is a design pattern that separates database access logic from business logic.
+
+In simple terms: Instead of writing database queries directly inside controllers or services, we create a separate class called a **Repository** to handle database operations.
+
+**Without Repository Pattern:**
+
+```
+public class EmployeeService
+{
+    private readonly AppDbContext _context;
+
+    public EmployeeService(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<List<Employee>> GetEmployees()
+    {
+        return await _context.Employees.ToListAsync();
+    }
+}
+```
+
+Here, the service directly communicates with EF Core.
+
+**With Repository Pattern:**
+
+We create an interface:
+
+```
+public interface IEmployeeRepository
+{
+    Task<List<Employee>> GetAllAsync();
+
+    Task<Employee?> GetByIdAsync(int id);
+
+    Task AddAsync(Employee employee);
+
+    void Update(Employee employee);
+
+    void Delete(Employee employee);
+}
+```
+
+Then implement it:
+
+```
+public class EmployeeRepository : IEmployeeRepository
+{
+    private readonly AppDbContext _context;
+
+    public EmployeeRepository(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<List<Employee>> GetAllAsync()
+    {
+        return await _context.Employees.ToListAsync();
+    }
+
+    public async Task<Employee?> GetByIdAsync(int id)
+    {
+        return await _context.Employees.FindAsync(id);
+    }
+
+    public async Task AddAsync(Employee employee)
+    {
+        await _context.Employees.AddAsync(employee);
+    }
+
+    public void Update(Employee employee)
+    {
+        _context.Employees.Update(employee);
+    }
+
+    public void Delete(Employee employee)
+    {
+        _context.Employees.Remove(employee);
+    }
+}
+```
+
+Now the service can use the repository instead of directly accessing DbContext.
+
+### What is Unit of Work?
+
+Unit of Work is a pattern that coordinates multiple database operations and commits them together.
+
+For example, suppose you need to:
+
+1. Add an employee.
+2. Update a department.
+3. Delete an old record.
+
+Instead of saving each operation independently, Unit of Work coordinates them and commits them together.
+
+A simple interface:
+
+```
+public interface IUnitOfWork
+{
+    IEmployeeRepository Employees { get; }
+
+    Task<int> SaveChangesAsync();
+}
+```
+
+Implementation:
+
+```
+public class UnitOfWork : IUnitOfWork
+{
+    private readonly AppDbContext _context;
+
+    public IEmployeeRepository Employees { get; }
+
+    public UnitOfWork(
+        AppDbContext context,
+        IEmployeeRepository employeeRepository)
+    {
+        _context = context;
+        Employees = employeeRepository;
+    }
+
+    public Task<int> SaveChangesAsync()
+    {
+        return _context.SaveChangesAsync();
+    }
+}
+```
+
+Usage in a service:
+
+```
+public class EmployeeService
+{
+    private readonly IUnitOfWork _unitOfWork;
+
+    public EmployeeService(IUnitOfWork unitOfWork)
+    {
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task AddEmployee(Employee employee)
+    {
+        await _unitOfWork.Employees.AddAsync(employee);
+
+        await _unitOfWork.SaveChangesAsync();
+    }
+}
+```
+
+### Important: Does EF Core already implement Unit of Work and Repository?
+
+Yes, this is a very important interview question.
+
+EF Core already provides these concepts:
+
+DbSet< TEntity >     - Repository-like functionality
+DbContext	         - Unit of Work
+SaveChanges()	 - Commit changes
+
+- DbSet provides methods to query and manipulate entities.
+- DbContext tracks changes across multiple entities.
+- SaveChanges() commits the tracked changes together.
+
+Therefore, implementing another generic Repository and Unit of Work on top of EF Core may introduce unnecessary abstraction.
+
+### Why do companies use Repository Pattern?
+
+Common reasons:
+
+- Separate business logic from data access.
+- Centralize frequently used queries.
+- Provide an abstraction around persistence.
+- Make certain unit tests easier by mocking repository interfaces.
+- Keep complex data-access operations organized.
+
+However, repository abstractions should add real value. A repository that simply duplicates every `DbSet` method may not help.
+
+### **Repository Pattern vs Unit of Work**
+
+| Repository Pattern               | Unit of Work                      |
+| -------------------------------- | --------------------------------- |
+| Manages data access for entities | Coordinates changes               |
+| Provides query and CRUD methods  | Commits changes together          |
+| Example:`EmployeeRepository`   | Example:`SaveChangesAsync()`    |
+| Focuses on data access           | Focuses on transaction of changes |
+
+### Important interview questions
+
+Q1. What is Repository Pattern?
+
+It separates data access logic from business logic by providing a dedicated class for database operations.
+
+Q2. What is Unit of Work?
+
+It coordinates multiple changes and commits them together as one unit.
+
+Q3. Does EF Core implement Repository Pattern?
+
+Yes. DbSet< TEntity > provides repository-like functionality.
+
+Q4. Does EF Core implement Unit of Work?
+
+Yes. DbContext tracks changes, and SaveChanges() commits them.
+
+Q5. Should we always implement Repository Pattern with EF Core?
+
+No. EF Core already provides repository and Unit of Work capabilities. An additional abstraction is useful only when it provides meaningful benefits.
+
+Q6. Can multiple repositories share the same DbContext?
+
+Yes. This is commonly done using dependency injection with a scoped DbContext, allowing changes from multiple repositories to be committed together using one SaveChangesAsync() call.
+
+Interview trap
+
+Repository Pattern and Unit of Work are not the same thing. Repository handles data access; Unit of Work coordinates and commits changes.
+
+## **EF Core Advanced Concepts and Best Practices**
+
+### **Fluent API vs Data Annotations**
+
+Both are used to configure entity properties and database mappings.
+
+#### **Data Annotations**
+
+Configuration is written directly on entity properties using attributes.
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    [Required]
+    [MaxLength(100)]
+    public string Name { get; set; }
+
+    [Column("Employee_Email")]
+    public string Email { get; set; }
+}
+```
+
+#### **Fluent API**
+
+Configuration is written inside `OnModelCreating()`.
+
+```
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Employee>()
+        .Property(e => e.Name)
+        .IsRequired()
+        .HasMaxLength(100);
+
+    modelBuilder.Entity<Employee>()
+        .Property(e => e.Email)
+        .HasColumnName("Employee_Email");
+}
+```
+
+| Data Annotations             | Fluent API                   |
+| ---------------------------- | ---------------------------- |
+| Uses attributes              | Uses method chaining         |
+| Written in entity class      | Written in DbContext         |
+| Simple configurations        | More advanced configurations |
+| Can make entities less clean | Keeps configuration separate |
+
+**Interview point:** Fluent API takes precedence when it conflicts with Data Annotations.
+
+### **Global Query Filters**
+
+A Global Query Filter applies a condition automatically whenever an entity is queried.
+
+A common example is **Soft Delete**.
+
+Instead of physically deleting an employee, we mark the employee as deleted.
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+    public bool IsDeleted { get; set; }
+}
+```
+
+Configure the global filter:
+
+```
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Employee>()
+        .HasQueryFilter(e => !e.IsDeleted);
+}
+```
+
+Now:
+
+```
+var employees = await _context.Employees.ToListAsync();
+```
+
+Automatically excludes employees where `IsDeleted` is true.
+
+To retrieve all employees, including deleted ones:
+
+```
+var employees = await _context.Employees
+    .IgnoreQueryFilters()
+    .ToListAsync();
+```
+
+Where is it useful?
+
+- Soft deletion.
+- Multi-tenant applications.
+- Automatically filtering inactive records.
+
+Interview question: What is the difference between soft delete and hard delete?
+
+- Soft delete: Record remains in the database but is marked deleted.
+- Hard delete: Record is physically removed from the database.
+
+### **Owned Entity Types**
+
+An owned entity type represents a dependent object that belongs to another entity and does not have an independent lifecycle in the domain model.
+
+Example: An employee has an address.
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+    public string Name { get; set; }
+
+    public Address Address { get; set; }
+}
+
+[Owned]
+public class Address
+{
+    public string City { get; set; }
+    public string Country { get; set; }
+}
+```
+
+EF Core can map the owned `Address` properties into the same database table as `Employee` using table splitting.
+
+Conceptually:
+
+| Id | Name | Address_City | Address_Country |
+| -- | ---- | ------------ | --------------- |
+| 1  | John | Mumbai       | India           |
+
+**Important:** Owned types are not the same as normal entities with independent identity and lifecycle.
+
+### **Value Conversions**
+
+Value Conversions allow EF Core to convert a property from its C# type to another database-compatible type.
+
+Example: Suppose your application uses an enum for employee status.
+
+```
+public enum EmployeeStatus
+{
+    Active,
+    Inactive
+}
+```
+
+Entity:
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    public EmployeeStatus Status { get; set; }
+}
+```
+
+Configure it to store the enum as a string:
+
+```
+modelBuilder.Entity<Employee>()
+    .Property(e => e.Status)
+    .HasConversion<string>();
+```
+
+Without this configuration, enums are generally stored as their underlying numeric values.
+
+With this conversion, values such as Active and Inactive are stored as strings.
+
+Where useful?
+
+- Enum to string conversion.
+- Custom value object conversions.
+- Converting application-specific types to database-supported types.
+
+### **Logging and Debugging SQL Queries**
+
+When an EF Core query performs slowly, you should inspect the generated SQL.
+
+You can enable logging:
+
+```
+services.AddDbContext<AppDbContext>(options =>
+{
+    options.UseSqlServer(connectionString);
+
+    options.LogTo(
+        Console.WriteLine,
+        LogLevel.Information);
+});
+```
+
+You can also inspect a LINQ query without executing it:
+
+```
+var query = _context.Employees
+    .Where(e => e.Salary > 50000);
+
+Console.WriteLine(query.ToQueryString());
+```
+
+This helps you understand:
+
+- What SQL EF Core generates.
+- Whether unnecessary columns are retrieved.
+- Whether queries are executed repeatedly.
+- Whether JOINs are becoming expensive.
+
+Security trap
+
+Avoid enabling sensitive-data logging in production without careful consideration. It may expose personal information or confidential parameter values in logs.
+
+### **Bulk Operations — ExecuteUpdate and ExecuteDelete**
+
+EF Core 7 introduced `ExecuteUpdate()` and `ExecuteDelete()`.
+
+They allow you to update or delete multiple records directly in the database without loading and tracking each entity.
+
+#### **ExecuteUpdate:**
+
+```
+await _context.Employees
+    .Where(e => e.DepartmentId == 5)
+    .ExecuteUpdateAsync(setters =>
+        setters.SetProperty(
+            e => e.Salary,
+            e => e.Salary + 5000));
+```
+
+This increases the salary of all employees in department 5 by ₹5,000.
+
+**ExecuteDelete:**
+
+```
+await _context.Employees
+    .Where(e => e.IsDeleted)
+    .ExecuteDeleteAsync();
+```
+
+This directly deletes matching records.
+
+Why are these useful?
+
+Imagine updating 10,000 records.
+
+A traditional approach may:
+
+1. Load all 10,000 entities.
+2. Modify them in memory.
+3. Save the changes.
+
+With `ExecuteUpdateAsync()`, EF Core can generate a direct SQL UPDATE statement without materializing those entities.
+
+**Important differences:**
+
+| SaveChanges()                     | ExecuteUpdate/Delete            |
+| --------------------------------- | ------------------------------- |
+| Uses change tracking              | Bypasses change tracking        |
+| Loads entities when required      | Doesn't load entities           |
+| Detects tracked changes           | Executes directly in database   |
+| Supports tracked entity workflows | Useful for set-based operations |
+
+Be careful: These bulk operations do not synchronize already tracked entities in the DbContext. Also, they don't automatically apply the usual `SaveChanges()` workflow, such as automatic optimistic concurrency checks on tracked entities.
+
+### **DbContext Lifetime Best Practices**
+
+In ASP.NET Core, DbContext is normally registered as Scoped:
+
+```
+services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(connectionString));
+```
+
+Why Scoped?
+
+A scoped DbContext is generally created once per HTTP request and shared by services within that request.
+
+Important points:
+
+- DbContext is not thread-safe.
+- Don't share one DbContext across parallel tasks.
+- Dispose of DbContext properly.
+- Avoid keeping DbContext alive for a long time.
+- Use IDbContextFactory when you need to create independent DbContext instances outside the normal request scope.
+
+### Important interview questions
+
+Q1. What is a Global Query Filter?
+
+A condition configured at the entity level that EF Core automatically applies to queries for that entity.
+
+Q2. What is Soft Delete?
+
+Marking a record as deleted without physically removing it from the database.
+
+Q3. What are Owned Entity Types?
+
+Dependent types that belong to an owner entity and are typically used for value-object-like data such as addresses.
+
+Q4. What is Value Conversion?
+
+Converting a C# property value into a different database representation, such as storing an enum as a string.
+
+Q5. What is ExecuteUpdateAsync()?
+
+It performs a set-based database UPDATE without loading and tracking each matching entity.
+
+Q6. What is the difference between ExecuteDeleteAsync() and RemoveRange()?
+
+- ExecuteDeleteAsync() directly deletes matching rows in the database.
+- RemoveRange() marks entities as Deleted in the change tracker; SQL is executed when SaveChanges() is called.
+
+**Q7. Is DbContext thread-safe?**
+
+No. A DbContext instance must not be used concurrently by multiple threads or tasks.
+
+**Q8. Why use ToQueryString()?**
+
+To inspect the SQL generated by EF Core for a LINQ query without executing it.
+
+## **EF Core Interview Revision**
+
+### EF Core fundamentals
+
+#### Q1. What is Entity Framework Core?
+
+EF Core is an ORM (Object-Relational Mapper) developed by Microsoft. It allows developers to interact with relational databases using C# objects and LINQ instead of writing SQL for every operation.
+
+#### Q2. What is DbContext?
+
+DbContext represents a session with the database. It manages entity tracking, database queries, and saving changes.
+
+#### Q3. What is DbSet?
+
+DbSet< TEntity > represents a collection of entities of a particular type. It provides methods for querying and modifying those entities.
+
+#### Q4. Is DbContext thread-safe?
+
+No. A DbContext instance should not be used by multiple threads simultaneously.
+
+#### Q5. What is the default DbContext lifetime in ASP.NET Core?
+
+Scoped — normally one instance per HTTP request when registered using AddDbContext().
+
+### **CRUD and Change Tracking**
+
+#### **Q6. What is the difference between Add(), Attach(), and Update()?**
+
+| Method       | Entity state | Typical SQL |
+| ------------ | ------------ | ----------- |
+| `Add()`    | Added        | INSERT      |
+| `Attach()` | Unchanged    | No update   |
+| `Update()` | Modified     | UPDATE      |
+
+SQL is executed when `SaveChanges()` is called.
+
+#### Q7. What is Change Tracking?
+
+EF Core tracks entity states and property changes so it knows what database operations to perform during SaveChanges().
+
+#### Q8. What are the entity states?
+
+- Added
+- Unchanged
+- Modified
+- Deleted
+- Detached
+
+#### **Q9. What happens if we modify a tracked entity without calling Update()?**
+
+EF Core detects the changed properties and persists them during `SaveChanges()`.
+
+#### **Q10. What is AsNoTracking()?**
+
+It retrieves entities without normal change tracking. It is useful for read-only queries.
+
+### LINQ and Related Data
+
+#### Q11. What is the difference between IQueryable and IEnumerable?
+
+- IQueryable builds an expression tree that a provider such as EF Core can translate into SQL.
+- IEnumerable represents an enumerable sequence; after materialization, subsequent LINQ operations generally run in memory.
+
+#### **Q12. What is Eager Loading?**
+
+Loading related data along with the main entity using `Include()`.
+
+#### **Q13. What is Lazy Loading?**
+
+Loading related data automatically when a navigation property is accessed.
+
+#### **Q14. What is Explicit Loading?**
+
+Manually loading related data using `DbContext.Entry()` and `LoadAsync()`.
+
+#### **Q15. What is the N+1 problem?**
+
+One query retrieves parent records, followed by an additional query for each parent to retrieve related data.
+
+#### **Q16. What is AsSplitQuery()?**
+
+It instructs EF Core to retrieve related collections using separate SQL queries rather than one large JOIN query.
+
+### **Migrations and Database Configuration**
+
+#### **Q17. What are migrations?**
+
+Migrations help keep the database schema synchronized with changes in the EF Core model.
+
+Common commands:
+
+```
+dotnet ef migrations add InitialCreate
+dotnet ef database update
+dotnet ef migrations list
+dotnet ef migrations remove
+```
+
+#### Q18. What is the difference between Code First and Database First?
+
+- Code First: Define entity models in C# and create/update the database using migrations.
+- Database First: Start with an existing database and scaffold entity classes and DbContext.
+
+#### **Q19. Fluent API vs Data Annotations?**
+
+Data Annotations use attributes on entity properties. Fluent API configures entities using `OnModelCreating()` and supports more advanced configurations.
+
+#### **Q20. What is a Global Query Filter?**
+
+A condition automatically applied to queries for an entity, commonly used for soft deletion and multi-tenancy.
+
+### Transactions and Concurrency
+
+#### Q21. Does SaveChanges() automatically use transactions?
+
+Yes. EF Core normally wraps the changes in a single SaveChanges() call in a transaction when supported by the database provider.
+
+#### Q22. Why do we need manual transactions?
+
+When multiple SaveChanges() calls or operations must succeed or fail together.
+
+#### Q23. What is optimistic concurrency?
+
+It detects whether another user modified a record after it was retrieved, helping prevent lost updates.
+
+#### Q24. What is RowVersion?
+
+In SQL Server, it is a database-generated binary value that changes whenever a row is updated. EF Core can use it as a concurrency token.
+
+#### Q25. Which exception occurs during a concurrency conflict?
+
+DbUpdateConcurrencyException.
+
+### Raw SQL and Performance
+
+#### Q26. What is FromSql()?
+
+It executes a SQL query and maps its results to an entity type.
+
+#### Q27. What is ExecuteSql()?
+
+It executes SQL commands such as UPDATE and DELETE and returns the affected row count.
+
+#### Q28. How do you prevent SQL Injection in EF Core?
+
+Use parameterized queries and avoid concatenating untrusted input into SQL strings.
+
+#### Q29. How do you improve EF Core performance?
+
+- Use AsNoTracking() for read-only entity queries.
+- Use Select() projection.
+- Avoid unnecessary Include().
+- Use pagination.
+- Avoid N+1 queries.
+- Create appropriate database indexes.
+- Use asynchronous database operations.
+- Inspect generated SQL.
+
+#### **Q30. What is ExecuteUpdateAsync()?**
+
+It updates multiple matching records directly in the database without loading and tracking each entity.
+
+### Repository Pattern and Unit of Work
+
+#### Q31. What is Repository Pattern?
+
+It separates data-access logic from business logic by providing dedicated repository classes.
+
+#### Q32. What is Unit of Work?
+
+It coordinates multiple database changes and commits them together.
+
+#### Q33. Does EF Core already implement these patterns?
+
+Yes.
+
+- DbSet provides repository-like functionality.
+- DbContext implements Unit of Work concepts.
+- SaveChanges() commits tracked changes.
+
+### **Practical interview scenarios**
+
+#### **Scenario 1: Your GET API is slow. How would you optimize it?**
+
+A good answer:
+
+"First, I would inspect the generated SQL and database execution plan. Then I would check whether unnecessary columns or related entities are being retrieved. I would use projection, AsNoTracking for read-only queries, appropriate indexes, pagination, and check for N+1 queries."
+
+#### **Scenario 2: Two users update the same employee record. How do you handle it?**
+
+"I would use optimistic concurrency with a concurrency token, such as SQL Server RowVersion. If another user updates the record, EF Core throws DbUpdateConcurrencyException. I would handle that conflict according to the application's business requirements."
+
+#### **Scenario 3: You need to update 10,000 employees. Would you load all entities?**
+
+"Not necessarily. If the same update applies to all matching records, I would consider ExecuteUpdateAsync to execute a set-based database update without loading all entities."
+
+#### **Scenario 4: You need to insert an employee and update a department together. What would you do?**
+
+"I can perform both changes using the same DbContext and call SaveChangesAsync once. EF Core automatically uses a transaction for that save operation when supported by the provider."
+
+#### **Scenario 5: Your application executes hundreds of SQL queries for one API request. What would you investigate?**
+
+"I would inspect EF Core logs and look for Lazy Loading and the N+1 query problem. I would consider eager loading or projection to retrieve the required data efficiently."
+
+### **Quick Revision**
+
+| Concept             | Remember this                            |
+| ------------------- | ---------------------------------------- |
+| ORM                 | Maps objects to database tables          |
+| DbContext           | Database session and Unit of Work        |
+| DbSet               | Repository-like entity collection        |
+| Migration           | Schema changes                           |
+| Change Tracking     | Tracks entity modifications              |
+| AsNoTracking        | Read-only query optimization             |
+| Include             | Eager Loading                            |
+| LoadAsync           | Explicit Loading                         |
+| N+1                 | Too many database round trips            |
+| AsSplitQuery        | Separate queries for related collections |
+| SaveChanges         | Persists tracked changes                 |
+| RowVersion          | Optimistic concurrency                   |
+| FromSql             | Raw SQL entity query                     |
+| ExecuteUpdate       | Direct set-based update                  |
+| Global Query Filter | Automatically filters queries            |
