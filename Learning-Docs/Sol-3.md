@@ -4354,3 +4354,1442 @@ A good answer:
 | FromSql             | Raw SQL entity query                     |
 | ExecuteUpdate       | Direct set-based update                  |
 | Global Query Filter | Automatically filters queries            |
+
+# **SQL (Structured Query Language)**
+
+## **SQL Introduction & Fundamentals**
+
+### What is SQL?
+
+SQL stands for Structured Query Language. It is a language used to communicate with relational databases.
+
+We use SQL to:
+
+- Create databases and tables.
+- Insert records.
+- Retrieve data.
+- Update existing records.
+- Delete records.
+- Manage relationships between tables.
+
+Example: Suppose we have an employee table.
+
+| Id | Name  | Salary |
+| -- | ----- | ------ |
+| 1  | Arun  | 30000  |
+| 2  | Ravi  | 45000  |
+| 3  | Kumar | 50000  |
+
+To retrieve all employees:
+
+```
+SELECT * FROM Employees;
+```
+
+To retrieve employees earning more than 40000:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary > 40000;
+```
+
+### What is a Database?
+
+A database is an organized collection of data stored electronically.
+
+Example: An Employee Management System might have:
+
+- Employees
+- Departments
+- Salaries
+- Attendance
+- Projects
+
+These tables collectively store application data.
+
+### What is RDBMS?
+
+RDBMS stands for Relational Database Management System.
+
+It stores data in tables consisting of rows and columns and supports relationships between tables.
+
+Examples:
+
+- Microsoft SQL Server
+- MySQL
+- PostgreSQL
+- Oracle Database
+
+**Interview question: What is the difference between DBMS and RDBMS?**
+
+| DBMS                                        | RDBMS                                 |
+| ------------------------------------------- | ------------------------------------- |
+| Database Management System                  | Relational Database Management System |
+| General database management                 | Stores data in related tables         |
+| Relationships are not necessarily supported | Supports relationships using keys     |
+| May not enforce relational constraints      | Supports relational constraints       |
+
+**What is a Table?**
+
+A table stores data in rows and columns.
+
+Example: Employees
+
+| Id | Name  | DepartmentId |
+| -- | ----- | ------------ |
+| 1  | Arun  | 101          |
+| 2  | Ravi  | 102          |
+| 3  | Kumar | 101          |
+
+Row: A single employee record.
+
+Column: An individual attribute, such as Name.
+
+Cell: A single value in a row and column.
+
+### **What is a Primary Key?**
+
+A Primary Key uniquely identifies each record in a table.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Salary DECIMAL(10,2)
+);
+```
+
+Here, Id is the Primary Key.
+
+Important properties:
+
+- Must contain unique values.
+- Cannot contain NULL.
+- A table can have only one Primary Key constraint.
+- A Primary Key can consist of multiple columns (Composite Primary Key).
+
+### **What is a Foreign Key?**
+
+A Foreign Key establishes a relationship between two tables.
+
+Example: **Departments**
+
+| Id  | DepartmentName |
+| --- | -------------- |
+| 101 | IT             |
+| 102 | HR             |
+
+**Employees**
+
+| Id | Name | DepartmentId |
+| -- | ---- | ------------ |
+| 1  | Arun | 101          |
+| 2  | Ravi | 102          |
+
+Here, `Employees.DepartmentId` references `Departments.Id`.
+
+```
+CREATE TABLE Departments
+(
+    Id INT PRIMARY KEY,
+    DepartmentName VARCHAR(100)
+);
+
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    DepartmentId INT,
+    FOREIGN KEY (DepartmentId)
+        REFERENCES Departments(Id)
+);
+```
+
+This ensures that an employee cannot reference a department that doesn't exist, unless the foreign key value is NULL and the column permits it.
+
+### Important interview questions
+
+Q1. What is SQL?
+
+SQL is a language used to create, retrieve, manipulate and manage data in relational databases.
+
+Q2. What is the difference between SQL and SQL Server?
+
+- SQL is a query language.
+- SQL Server is Microsoft's relational database management system that uses T-SQL.
+
+**Q3. Can a table have multiple Primary Keys?**
+
+No. A table can have only one Primary Key constraint, but that constraint can contain multiple columns.
+
+**Q4. Can a Foreign Key contain duplicate values?**
+
+Yes. Multiple employees can belong to the same department.
+
+**Q5. Can a Foreign Key contain NULL?**
+
+Yes, provided the column allows NULL.
+
+**Q6. Can a table have multiple Foreign Keys?**
+
+Yes. A table can have multiple Foreign Keys referencing different tables.
+
+### **Common interview traps**
+
+| Question                                    | Correct answer     |
+| ------------------------------------------- | ------------------ |
+| Can Primary Key contain NULL?               | No                 |
+| Can Foreign Key contain NULL?               | Yes, if permitted  |
+| Can Foreign Key contain duplicates?         | Yes                |
+| Can a table have multiple Primary Keys?     | No                 |
+| Can a Primary Key contain multiple columns? | Yes                |
+| Does SQL Server use SQL?                    | Yes, it uses T-SQL |
+
+## **SQL Commands (DDL, DML, DQL, DCL, TCL)**
+
+There are five major categories you should know for .NET backend interviews.
+
+1. DDL – Data Definition Language
+2. DML – Data Manipulation Language
+3. DQL – Data Query Language
+4. DCL – Data Control Language
+5. TCL – Transaction Control Language
+
+### **DDL – Data Definition Language**
+
+DDL commands are used to define or modify the database structure.
+
+Common DDL commands:
+
+| Command  | Purpose                       |
+| -------- | ----------------------------- |
+| CREATE   | Creates database objects      |
+| ALTER    | Modifies existing structure   |
+| DROP     | Deletes database objects      |
+| TRUNCATE | Removes all rows from a table |
+
+**Examples**
+
+#### **CREATE – Create a table**
+
+```
+CREATE TABLE Employees
+(
+    Id INT,
+    Name VARCHAR(100),
+    Salary DECIMAL(10,2)
+);
+```
+
+#### **ALTER – Add a column**
+
+```
+ALTER TABLE Employees
+ADD Email VARCHAR(100);
+```
+
+#### **DROP – Delete a table**
+
+```
+DROP TABLE Employees;
+```
+
+#### **TRUNCATE – Remove all records**
+
+```
+TRUNCATE TABLE Employees;
+```
+
+Important: `TRUNCATE` removes all rows but keeps the table structure.
+
+### **DML – Data Manipulation Language**
+
+DML commands are used to manipulate the data stored inside tables.
+
+| Command | Purpose                   |
+| ------- | ------------------------- |
+| INSERT  | Adds new records          |
+| UPDATE  | Modifies existing records |
+| DELETE  | Removes records           |
+
+#### **INSERT**
+
+```
+INSERT INTO Employees (Id, Name, Salary)
+VALUES (1, 'Arun', 30000);
+```
+
+#### **UPDATE**
+
+```
+UPDATE Employees
+SET Salary = 40000
+WHERE Id = 1;
+```
+
+#### **DELETE**
+
+```
+DELETE FROM Employees
+WHERE Id = 1;
+```
+
+Interview trap: What happens if you execute UPDATE without WHERE?
+
+```
+UPDATE Employees
+SET Salary = 50000;
+```
+
+It updates the salary of **every employee** in the table.
+
+Similarly:
+
+```
+DELETE FROM Employees;
+```
+
+Deletes all records from the table.
+
+### **DQL – Data Query Language**
+
+DQL is used to retrieve data from database tables.
+
+The main command is:
+
+#### **SELECT**
+
+```
+SELECT * FROM Employees;
+```
+
+Retrieve specific columns:
+
+```
+SELECT Name, Salary
+FROM Employees;
+```
+
+Retrieve employees earning more than 30000:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary > 30000;
+```
+
+Remember: SELECT retrieves data; it doesn't modify the stored records.
+
+### **DCL – Data Control Language**
+
+DCL commands control database permissions and access.
+
+Two important commands:
+
+| Command | Purpose             |
+| ------- | ------------------- |
+| GRANT   | Gives permissions   |
+| REVOKE  | Removes permissions |
+
+#### **GRANT**
+
+```
+GRANT SELECT
+ON Employees
+TO User1;
+```
+
+This gives User1 permission to read data from Employees.
+
+**REVOKE example**
+
+```
+REVOKE SELECT
+ON Employees
+FROM User1;
+```
+
+This removes the granted SELECT permission.
+
+### **TCL – Transaction Control Language**
+
+TCL commands manage database transactions.
+
+Important commands:
+
+| Command           | Purpose                           |
+| ----------------- | --------------------------------- |
+| BEGIN TRANSACTION | Starts a transaction              |
+| COMMIT            | Saves transaction changes         |
+| ROLLBACK          | Undoes uncommitted changes        |
+| SAVE TRANSACTION  | Creates a savepoint in SQL Server |
+
+#### **COMMIT**
+
+```
+BEGIN TRANSACTION;
+
+UPDATE Employees
+SET Salary = 50000
+WHERE Id = 1;
+
+COMMIT;
+```
+
+The transaction is committed.
+
+#### **ROLLBACK**
+
+```
+BEGIN TRANSACTION;
+
+UPDATE Employees
+SET Salary = 50000
+WHERE Id = 1;
+
+ROLLBACK;
+```
+
+The update is undone.
+
+#### **SAVE TRANSACTION**
+
+```
+BEGIN TRANSACTION;
+
+UPDATE Employees
+SET Salary = 40000
+WHERE Id = 1;
+
+SAVE TRANSACTION SavePoint1;
+
+UPDATE Employees
+SET Salary = 60000
+WHERE Id = 2;
+
+ROLLBACK TRANSACTION SavePoint1;
+
+COMMIT;
+```
+
+Here:
+
+- First employee's update remains.
+- Second employee's update is rolled back.
+- The remaining transaction is committed.
+
+### Important interview questions
+
+#### Q1. What is the difference between DDL and DML?
+
+- DDL manages database structure.
+- DML manages the data inside database tables.
+
+#### **Q2. What is the difference between DELETE, TRUNCATE and DROP?**
+
+This is one of the most frequently asked SQL interview questions.
+
+| Feature                           | DELETE | TRUNCATE           | DROP                 |
+| --------------------------------- | ------ | ------------------ | -------------------- |
+| Removes records                   | Yes    | Yes, all           | Removes table itself |
+| WHERE supported                   | Yes    | No                 | No                   |
+| Table structure remains           | Yes    | Yes                | No                   |
+| Identity reset                    | No     | Yes, in SQL Server | Table removed        |
+| Can be rolled back in transaction | Yes    | Yes, in SQL Server | Yes, in SQL Server   |
+
+Important: In SQL Server, TRUNCATE and DROP can be rolled back when executed inside a transaction, subject to normal transactional conditions.
+
+#### Q3. Is SELECT DML or DQL?
+
+Traditionally, SELECT is classified as DQL. Some references include it under DML more broadly.
+
+For interviews, explain both classifications if needed.
+
+#### Q4. Can we use WHERE with TRUNCATE?
+
+No. TRUNCATE removes all rows.
+
+#### Q5. What is the difference between COMMIT and ROLLBACK?
+
+- COMMIT permanently saves the transaction's changes.
+- ROLLBACK undoes uncommitted transaction changes.
+
+#### **Q6. What happens if we forget COMMIT?**
+
+The transaction remains open until it is committed, rolled back, or otherwise handled by the connection/session lifecycle. It can hold locks and affect other queries.
+
+### **Common interview traps**
+
+| Question                                      | Answer                    |
+| --------------------------------------------- | ------------------------- |
+| Does DELETE remove table structure?           | No                        |
+| Does TRUNCATE support WHERE?                  | No                        |
+| Does DROP remove table structure?             | Yes                       |
+| Can TRUNCATE be rolled back in SQL Server?    | Yes, inside a transaction |
+| Does UPDATE without WHERE update all rows?    | Yes                       |
+| Is COMMIT used to undo changes?               | No                        |
+| Is ROLLBACK used to undo uncommitted changes? | Yes                       |
+| Does SELECT modify data?                      | No, not by itself         |
+
+## **Data Types in SQL Server**
+
+Data types define what kind of values a database column can store.
+
+For example:
+
+- Employee ID → Integer
+- Employee Name → String
+- Salary → Decimal
+- Date of Joining → Date
+
+Choosing the correct data type is important for storage efficiency, data accuracy and application performance.
+
+Since you're preparing for C# / .NET backend interviews, we'll focus on **Microsoft SQL Server data types**.
+
+### **Numeric data types**
+
+These data types store numbers.
+
+| Data type | Storage | Range / Purpose                           |
+| --------- | ------- | ----------------------------------------- |
+| TINYINT   | 1 byte  | 0 to 255                                  |
+| SMALLINT  | 2 bytes | -32,768 to 32,767                         |
+| INT       | 4 bytes | Approximately -2.1 billion to 2.1 billion |
+| BIGINT    | 8 bytes | Very large integers                       |
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT,
+    Age TINYINT,
+    Experience SMALLINT,
+    TotalTransactions BIGINT
+);
+```
+
+Interview question: What is the difference between INT and BIGINT?
+
+- INT uses 4 bytes.
+- BIGINT uses 8 bytes.
+- BIGINT supports a much larger range of values.
+
+Use BIGINT when the expected number of records or identifier values may exceed the INT range.
+
+### CHAR vs VARCHAR
+
+Both store character/string data.
+
+However, they behave differently.
+
+#### CHAR
+
+- Fixed-length storage.
+- Pads shorter values with spaces to the defined length.
+
+```
+CREATE TABLE Employees
+(
+    Gender CHAR(1)
+);
+```
+
+If we insert:
+
+```
+INSERT INTO Employees VALUES ('M');
+```
+
+It stores one character in a fixed-length CHAR(1) column.
+
+#### VARCHAR
+
+- Variable-length storage.
+- Uses storage based on the actual data length, plus overhead.
+
+```
+CREATE TABLE Employees
+(
+    Name VARCHAR(100)
+);
+```
+
+If we insert:
+
+```
+INSERT INTO Employees VALUES ('Arun');
+```
+
+It stores the four characters rather than reserving space for 100 characters.
+
+#### **Comparison: CHAR vs VARCHAR**
+
+| CHAR                            | VARCHAR                            |
+| ------------------------------- | ---------------------------------- |
+| Fixed length                    | Variable length                    |
+| Pads shorter values with spaces | Does not pad to the defined length |
+| Suitable for fixed-size values  | Suitable for variable-size values  |
+| Example: CHAR(1)                | Example: VARCHAR(100)              |
+
+**Interview question: When would you use CHAR instead of VARCHAR?**
+
+When the values have a predictable, fixed length, such as a one-character status code.
+
+### **VARCHAR vs NVARCHAR**
+
+This is a very important SQL Server interview question.
+
+#### **VARCHAR**
+
+Stores non-Unicode character data using the configured code page or supported collation encoding.
+
+#### **NVARCHAR**
+
+Stores Unicode character data and supports a wider range of international characters.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Name VARCHAR(100),
+    NativeName NVARCHAR(100)
+);
+```
+
+Suppose you need to store names in multiple languages, including Tamil, Hindi or Japanese.
+
+NVARCHAR is a suitable choice.
+
+#### **Comparison: VARCHAR vs NVARCHAR**
+
+| VARCHAR                                         | NVARCHAR                                          |
+| ----------------------------------------------- | ------------------------------------------------- |
+| Non-Unicode (code-page based)                   | Unicode                                           |
+| Supports characters available in its encoding   | Supports a wide range of international characters |
+| Typically uses fewer bytes for ASCII characters | Traditionally uses UTF-16 storage                 |
+| Example: VARCHAR(100)                           | Example: NVARCHAR(100)                            |
+
+**Important:** In modern SQL Server versions, UTF-8 collations can also allow VARCHAR to store Unicode data. However, NVARCHAR remains a common choice for Unicode columns.
+
+#### **Interview question: Why do we use N before a string in SQL Server?**
+
+Example:
+
+```
+INSERT INTO Employees (NativeName)
+VALUES (N'குமார்');
+```
+
+The `N` indicates that the string literal is Unicode.
+
+### **DECIMAL vs FLOAT**
+
+Both store numeric values, but their precision differs.
+
+#### **DECIMAL**
+
+Stores exact numeric values with a defined precision and scale.
+
+Syntax:
+
+```
+DECIMAL(precision, scale)
+```
+
+Example:
+
+```
+Salary DECIMAL(10,2)
+```
+
+- Precision = 10 total digits.
+- Scale = 2 digits after the decimal point.
+
+Example value: `12345678.90`
+
+#### **FLOAT**
+
+Stores approximate numeric values using floating-point representation.
+
+Example:
+
+```
+CREATE TABLE Measurements
+(
+    Temperature FLOAT
+);
+```
+
+#### **Comparison: DECIMAL vs FLOAT**
+
+| DECIMAL                                               | FLOAT                                |
+| ----------------------------------------------------- | ------------------------------------ |
+| Exact numeric representation within defined precision | Approximate numeric representation   |
+| Precision and scale are configurable                  | Uses floating-point precision        |
+| Suitable for financial values                         | Suitable for scientific calculations |
+
+**Interview question: Why should we use DECIMAL for salary instead of FLOAT?**
+
+Because salary and financial calculations require exact decimal representation. FLOAT can introduce rounding errors.
+
+For .NET applications, SQL DECIMAL commonly maps to C# `decimal`.
+
+### **Date and Time data types**
+
+SQL Server provides several date and time types.
+
+| Data type     | Stores                              |
+| ------------- | ----------------------------------- |
+| DATE          | Date only                           |
+| TIME          | Time only                           |
+| DATETIME      | Date and time                       |
+| DATETIME2     | Date and time with higher precision |
+| SMALLDATETIME | Date and time with lower precision  |
+
+Examples:
+
+```
+CREATE TABLE Employees
+(
+    DateOfBirth DATE,
+    LoginTime TIME,
+    CreatedAt DATETIME2
+);
+```
+
+#### **DATETIME vs DATETIME2**
+
+| DATETIME                       | DATETIME2                         |
+| ------------------------------ | --------------------------------- |
+| Older SQL Server type          | Modern date/time type             |
+| Range: 1753–9999              | Range: 0001–9999                 |
+| Approximately 3.33 ms accuracy | Up to 100 ns precision            |
+| Fixed 8-byte storage           | 6–8 bytes depending on precision |
+
+**Interview question: Which should you prefer in new SQL Server applications?**
+
+Generally, prefer DATETIME2 because it provides a wider date range and greater precision.
+
+### BIT data type
+
+BIT stores Boolean-like values.
+
+It supports:
+
+- 0
+- 1
+- NULL
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    IsActive BIT
+);
+```
+
+Insert:
+
+```
+INSERT INTO Employees
+VALUES (1);
+```
+
+In C#, this generally maps to `bool` when non-nullable and `bool?` when nullable.
+
+### NULL values
+
+NULL represents a missing or unknown value.
+
+It is not the same as:
+
+- Zero (0)
+- Empty string ('')
+- Space (' ')
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT,
+    Name VARCHAR(100),
+    Age INT NULL
+);
+```
+
+To find employees whose age is NULL:
+
+```
+SELECT *
+FROM Employees
+WHERE Age IS NULL;
+```
+
+To find employees whose age is not NULL:
+
+```
+SELECT *
+FROM Employees
+WHERE Age IS NOT NULL;
+```
+
+Important interview trap
+
+Incorrect:
+
+```
+SELECT *
+FROM Employees
+WHERE Age = NULL;
+```
+
+Correct:
+
+```
+SELECT *
+FROM Employees
+WHERE Age IS NULL;
+```
+
+Why? SQL uses three-valued logic: TRUE, FALSE and UNKNOWN. Comparing a value with NULL using `=` does not produce TRUE.
+
+### **C# / .NET and SQL Server data type mapping**
+
+This is particularly useful when working with EF Core and ADO.NET.
+
+| C# data type | SQL Server data type |
+| ------------ | -------------------- |
+| int          | INT                  |
+| long         | BIGINT               |
+| short        | SMALLINT             |
+| byte         | TINYINT              |
+| string       | VARCHAR / NVARCHAR   |
+| decimal      | DECIMAL              |
+| double       | FLOAT                |
+| bool         | BIT                  |
+| DateTime     | DATETIME2            |
+| DateOnly     | DATE                 |
+| TimeOnly     | TIME                 |
+| Guid         | UNIQUEIDENTIFIER     |
+
+Remember: C# `byte` is 0–255, matching SQL Server TINYINT.
+
+Also, C# nullable value types such as `int?` commonly map to nullable SQL columns.
+
+### **Important interview questions**
+
+**Q1. What is the difference between CHAR and VARCHAR?**
+
+CHAR is fixed-length, whereas VARCHAR is variable-length.
+
+**Q2. What is the difference between VARCHAR and NVARCHAR?**
+
+VARCHAR uses non-Unicode encoding by default, while NVARCHAR supports Unicode.
+
+**Q3. Why is DECIMAL preferred over FLOAT for financial calculations?**
+
+DECIMAL provides exact decimal representation within its defined precision and scale.
+
+**Q4. What is the difference between DATETIME and DATETIME2?**
+
+DATETIME2 provides a wider date range and higher precision.
+
+**Q5. Can a BIT column store NULL?**
+
+Yes, if the column is defined as nullable.
+
+**Q6. What is the difference between NULL and zero?**
+
+NULL means unknown or missing, whereas zero is an actual numeric value.
+
+**Q7. What is the difference between INT and BIGINT?**
+
+INT uses 4 bytes; BIGINT uses 8 bytes and supports a larger range.
+
+**Q8. What happens if we insert a value longer than the VARCHAR column size?**
+
+SQL Server may raise a truncation error, depending on the operation and settings. The value cannot simply fit into the defined column without truncation or failure.
+
+### **Common interview traps**
+
+| Question                          | Correct answer                    |
+| --------------------------------- | --------------------------------- |
+| Is NULL equal to zero?            | No                                |
+| Is NULL equal to empty string?    | No                                |
+| Can VARCHAR store Unicode?        | Yes, with UTF-8 collations        |
+| Is FLOAT exact?                   | No                                |
+| Is DECIMAL exact?                 | Yes, within its defined precision |
+| Is DATETIME2 newer than DATETIME? | Yes                               |
+| Does CHAR use fixed length?       | Yes                               |
+| Does VARCHAR use variable length? | Yes                               |
+| Can BIT store NULL?               | Yes, if nullable                  |
+
+## **Constraints in SQL Server**
+
+Constraints are rules applied to table columns to maintain **data accuracy, consistency and integrity**.
+
+For example:
+
+- Employee ID should be unique.
+- Employee name should not be NULL.
+- Salary should not be negative.
+- Department ID should reference an existing department.
+
+SQL Server provides several constraints to enforce these rules.
+
+### **PRIMARY KEY**
+
+A Primary Key uniquely identifies each record in a table.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Salary DECIMAL(10,2)
+);
+```
+
+Here:
+
+- Id must be unique.
+- Id cannot contain NULL.
+- Duplicate employee IDs are not allowed.
+
+**Can we create a Primary Key using multiple columns?**
+
+Yes. This is called a Composite Primary Key.
+
+```
+CREATE TABLE EmployeeProjects
+(
+    EmployeeId INT,
+    ProjectId INT,
+    PRIMARY KEY (EmployeeId, ProjectId)
+);
+```
+
+Here, the combination of EmployeeId and ProjectId must be unique.
+
+For example:
+
+| EmployeeId | ProjectId | Allowed?                    |
+| ---------- | --------- | --------------------------- |
+| 1          | 101       | Yes                         |
+| 1          | 102       | Yes                         |
+| 2          | 101       | Yes                         |
+| 1          | 101       | No – duplicate combination |
+
+### **FOREIGN KEY**
+
+A Foreign Key establishes a relationship between two tables.
+
+Example:
+
+```
+CREATE TABLE Departments
+(
+    Id INT PRIMARY KEY,
+    DepartmentName VARCHAR(100)
+);
+```
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    DepartmentId INT,
+
+    FOREIGN KEY (DepartmentId)
+        REFERENCES Departments(Id)
+);
+```
+
+Here, DepartmentId references Departments.Id.
+
+This prevents employees from referencing departments that don't exist.
+
+Important points:
+
+- A Foreign Key can contain duplicate values.
+- It can contain NULL if the column permits it.
+- A table can have multiple Foreign Keys.
+- A Foreign Key can reference a Primary Key or a suitable UNIQUE candidate key.
+
+### **UNIQUE Constraint**
+
+UNIQUE ensures that duplicate values are not allowed in a column or combination of columns.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Email VARCHAR(150) UNIQUE
+);
+```
+
+Now two employees cannot have the same email address.
+
+**Can a table have multiple UNIQUE constraints?**
+
+Yes!
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Email VARCHAR(150) UNIQUE,
+    PhoneNumber VARCHAR(15) UNIQUE
+);
+```
+
+Both Email and PhoneNumber must be unique.
+
+### **PRIMARY KEY vs UNIQUE**
+
+| PRIMARY KEY                  | UNIQUE                                         |
+| ---------------------------- | ---------------------------------------------- |
+| Only one per table           | Multiple per table                             |
+| Does not allow NULL          | Allows NULL, with SQL Server-specific behavior |
+| Uniquely identifies records  | Prevents duplicate values                      |
+| Can contain multiple columns | Can contain multiple columns                   |
+
+Important SQL Server interview trap:
+
+In SQL Server, a UNIQUE constraint on a single nullable column allows only one NULL value.
+
+This differs from some other database systems.
+
+### **NOT NULL Constraint**
+
+NOT NULL ensures that a column must always contain a value.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100) NOT NULL,
+    Salary DECIMAL(10,2)
+);
+```
+
+This is valid:
+
+```
+INSERT INTO Employees (Id, Name, Salary)
+VALUES (1, 'Arun', 30000);
+```
+
+This will fail:
+
+```
+INSERT INTO Employees (Id, Salary)
+VALUES (2, 40000);
+```
+
+Because Name is NOT NULL.
+
+**Interview question: Is NULL the same as an empty string?**
+
+No. NULL means missing or unknown. ' ' means an actual string containing zero characters.
+
+An empty string satisfies a NOT NULL constraint.
+
+### **CHECK Constraint**
+
+CHECK ensures that values satisfy a specified condition.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Age INT CHECK (Age >= 18),
+    Salary DECIMAL(10,2)
+        CHECK (Salary > 0)
+);
+```
+
+Now:
+
+- Age must be at least 18.
+- Salary must be greater than zero.
+
+You can also create a named constraint:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Age INT,
+
+    CONSTRAINT CK_Employees_Age
+        CHECK (Age >= 18)
+);
+```
+
+Naming constraints makes them easier to identify and modify.
+
+**Interview question: Can CHECK allow NULL?**
+
+Yes. A CHECK constraint rejects FALSE, but UNKNOWN (which can result from NULL) does not violate the constraint.
+
+If NULL must not be allowed, combine CHECK with NOT NULL.
+
+### **DEFAULT Constraint**
+
+DEFAULT automatically inserts a predefined value when no value is supplied for that column.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT PRIMARY KEY,
+    Name VARCHAR(100),
+
+    IsActive BIT
+        CONSTRAINT DF_Employees_IsActive
+        DEFAULT 1
+);
+```
+
+Insert without specifying IsActive:
+
+```
+INSERT INTO Employees (Id, Name)
+VALUES (1, 'Arun');
+```
+
+Result:
+
+| Id | Name | IsActive |
+| -- | ---- | -------- |
+| 1  | Arun | 1        |
+
+**Important interview trap:**
+
+What happens if you explicitly insert NULL?
+
+```
+INSERT INTO Employees (Id, Name, IsActive)
+VALUES (2, 'Ravi', NULL);
+```
+
+The DEFAULT value is not applied. SQL Server attempts to insert NULL.
+
+If the column allows NULL, NULL is stored.
+
+If the column is NOT NULL, the insertion fails.
+
+To explicitly request the default value, use:
+
+```
+INSERT INTO Employees (Id, Name, IsActive)
+VALUES (3, 'Kumar', DEFAULT);
+```
+
+### **IDENTITY Property**
+
+IDENTITY automatically generates sequential numeric values when rows are inserted.
+
+Example:
+
+```
+CREATE TABLE Employees
+(
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    Name VARCHAR(100)
+);
+```
+
+Syntax:
+
+```
+IDENTITY(seed, increment)
+```
+
+For IDENTITY(1,1):
+
+- Seed = 1
+- Increment = 1
+
+Insert:
+
+```
+INSERT INTO Employees (Name)
+VALUES ('Arun');
+
+INSERT INTO Employees (Name)
+VALUES ('Ravi');
+```
+
+Result:
+
+| Id | Name |
+| -- | ---- |
+| 1  | Arun |
+| 2  | Ravi |
+
+**Can we manually insert an IDENTITY value?**
+
+Yes, using `SET IDENTITY_INSERT`.
+
+```
+SET IDENTITY_INSERT Employees ON;
+
+INSERT INTO Employees (Id, Name)
+VALUES (10, 'Kumar');
+
+SET IDENTITY_INSERT Employees OFF;
+```
+
+Only one table per session can have IDENTITY_INSERT ON at a time.
+
+**Important:** IDENTITY does not guarantee gapless sequential numbers. Failed inserts, rollbacks and deletions can leave gaps.
+
+Also, IDENTITY does not automatically guarantee uniqueness. Use PRIMARY KEY or UNIQUE to enforce uniqueness.
+
+### **How to add constraints to an existing table**
+
+You don't always need to define constraints while creating a table.
+
+You can add them later using ALTER TABLE.
+
+Example:
+
+#### Add UNIQUE:
+
+```
+ALTER TABLE Employees
+ADD CONSTRAINT UQ_Employees_Email
+UNIQUE (Email);
+```
+
+#### Add CHECK:
+
+```
+ALTER TABLE Employees
+ADD CONSTRAINT CK_Employees_Salary
+CHECK (Salary > 0);
+```
+
+#### Add NOT NULL:
+
+```
+ALTER TABLE Employees
+ALTER COLUMN Name VARCHAR(100) NOT NULL;
+```
+
+Note: Existing records must satisfy the new constraint, or the operation may fail.
+
+### **SQL Constraints and EF Core connection**
+
+Since you've already completed EF Core, this is an important connection.
+
+Consider this C# entity:
+
+```
+public class Employee
+{
+    public int Id { get; set; }
+
+    public string Name { get; set; } = null!;
+
+    public string Email { get; set; } = null!;
+
+    public decimal Salary { get; set; }
+}
+```
+
+Using Fluent API:
+
+```
+protected override void OnModelCreating(
+    ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Employee>()
+        .HasKey(e => e.Id);
+
+    modelBuilder.Entity<Employee>()
+        .HasIndex(e => e.Email)
+        .IsUnique();
+
+    modelBuilder.Entity<Employee>()
+        .Property(e => e.Name)
+        .IsRequired();
+
+    modelBuilder.Entity<Employee>()
+        .Property(e => e.Salary)
+        .HasPrecision(10, 2);
+}
+```
+
+EF Core migrations can generate the corresponding database schema and constraints.
+
+Remember:
+
+- HasKey() → Primary Key.
+- IsRequired() → Required / NOT NULL.
+- IsUnique() → Unique index.
+- HasPrecision() → Numeric precision and scale.
+
+A unique index and a UNIQUE constraint both enforce uniqueness in SQL Server, but they are different database objects.
+
+### Important interview questions
+
+#### Q1. What is the difference between PRIMARY KEY and UNIQUE?
+
+A table can have only one Primary Key but multiple UNIQUE constraints. A Primary Key doesn't allow NULL, whereas a UNIQUE constraint can allow NULL subject to SQL Server's uniqueness rules.
+
+#### Q2. Can a Foreign Key contain duplicate values?
+
+Yes. Multiple employees can belong to the same department.
+
+#### Q3. What is a Composite Primary Key?
+
+A Primary Key consisting of two or more columns.
+
+#### Q4. What is the difference between DEFAULT and NOT NULL?
+
+- DEFAULT supplies a value when one is omitted.
+- NOT NULL prevents NULL values.
+
+#### **Q5. Does IDENTITY guarantee unique values?**
+
+No. Use PRIMARY KEY or UNIQUE to guarantee uniqueness.
+
+#### **Q6. Can we have multiple CHECK constraints in a table?**
+
+Yes.
+
+#### **Q7. Can we delete a parent record if child records reference it?**
+
+Normally, SQL Server prevents deletion when a Foreign Key reference exists. You can configure cascading behavior using `ON DELETE CASCADE`, or handle dependent records first.
+
+#### **Q8. What happens when a CHECK constraint evaluates to UNKNOWN?**
+
+It passes. CHECK rejects FALSE, not UNKNOWN.
+
+### **Common interview traps – Quick revision**
+
+| Question                                          | Answer                            |
+| ------------------------------------------------- | --------------------------------- |
+| Multiple Primary Keys?                            | No                                |
+| Multiple UNIQUE constraints?                      | Yes                               |
+| Foreign Key duplicates?                           | Yes                               |
+| Foreign Key NULL?                                 | Yes, if nullable                  |
+| UNIQUE allows NULL?                               | Yes, with SQL Server restrictions |
+| DEFAULT applied when NULL is explicitly inserted? | No                                |
+| Does IDENTITY guarantee uniqueness?               | No                                |
+| Does IDENTITY guarantee gapless values?           | No                                |
+| Does CHECK reject NULL automatically?             | No                                |
+| Does NOT NULL reject empty strings?               | No                                |
+
+## **SELECT, WHERE, ORDER BY and DISTINCT**
+
+Whenever you retrieve data from a database using EF Core, LINQ or ADO.NET, SQL SELECT queries are working behind the scenes.
+
+We'll use the following `Employees` table throughout this lesson.
+
+**Employees**
+
+| Id | Name  | Department | Salary | Age |
+| -- | ----- | ---------- | ------ | --- |
+| 1  | Arun  | IT         | 40000  | 25  |
+| 2  | Ravi  | HR         | 30000  | 28  |
+| 3  | Kumar | IT         | 50000  | 32  |
+| 4  | Priya | Finance    | 45000  | 26  |
+| 5  | Divya | HR         | 30000  | 30  |
+| 6  | John  | IT         | 60000  | 35  |
+
+### **SELECT statement**
+
+SELECT is used to retrieve data from one or more database tables.
+
+**Retrieve all columns:**
+
+```
+SELECT *
+FROM Employees;
+```
+
+' * 'means all columns.
+
+**Retrieve specific columns:**
+
+```
+SELECT Name, Salary
+FROM Employees;
+```
+
+Result:
+
+| Name  | Salary |
+| ----- | ------ |
+| Arun  | 40000  |
+| Ravi  | 30000  |
+| Kumar | 50000  |
+| Priya | 45000  |
+| Divya | 30000  |
+| John  | 60000  |
+
+**Using column aliases**
+
+Aliases give temporary names to columns in query results.
+
+```
+SELECT
+    Name AS EmployeeName,
+    Salary AS MonthlySalary
+FROM Employees;
+```
+
+Result columns will be named EmployeeName and MonthlySalary.
+
+Important interview question: What is the difference between * and selecting specific columns?
+
+- SELECT * retrieves all columns.
+- Selecting specific columns retrieves only the required columns.
+- Selecting required columns is generally better for performance and reduces unnecessary data transfer.
+
+### **WHERE clause**
+
+WHERE is used to filter records based on a condition.
+
+Example:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary > 40000;
+```
+
+Result:
+
+| Id | Name  | Department | Salary |
+| -- | ----- | ---------- | ------ |
+| 3  | Kumar | IT         | 50000  |
+| 4  | Priya | Finance    | 45000  |
+| 6  | John  | IT         | 60000  |
+
+Only employees earning more than 40000 are returned.
