@@ -5717,10 +5717,9 @@ We'll use the following `Employees` table throughout this lesson.
 | -- | ----- | ---------- | ------ | --- |
 | 1  | Arun  | IT         | 40000  | 25  |
 | 2  | Ravi  | HR         | 30000  | 28  |
-| 3  | Kumar | IT         | 50000  | 32  |
+| 3  | Kumar | IT         | 50000  | 30  |
 | 4  | Priya | Finance    | 45000  | 26  |
-| 5  | Divya | HR         | 30000  | 30  |
-| 6  | John  | IT         | 60000  | 35  |
+| 5  | Divya | HR         | 30000  | 24  |
 
 ### **SELECT statement**
 
@@ -5751,7 +5750,6 @@ Result:
 | Kumar | 50000  |
 | Priya | 45000  |
 | Divya | 30000  |
-| John  | 60000  |
 
 **Using column aliases**
 
@@ -5790,6 +5788,1180 @@ Result:
 | -- | ----- | ---------- | ------ |
 | 3  | Kumar | IT         | 50000  |
 | 4  | Priya | Finance    | 45000  |
-| 6  | John  | IT         | 60000  |
 
 Only employees earning more than 40000 are returned.
+
+#### **Comparison operators**
+
+| Operator                           | Meaning                                                            | Example                        |
+| ---------------------------------- | ------------------------------------------------------------------ | ------------------------------ |
+| **`=`**                    | Equal to                                                           | `WHERE department = 'Sales'` |
+| **`<>`**or**`!=`** | Not equal to (`<>`is standard ISO SQL;`!=`is widely supported) | `WHERE status <> 'Inactive'` |
+| **`>`**                    | Greater than                                                       | `WHERE salary > 50000`       |
+| **`<`**                    | Less than                                                          | `WHERE age < 30`             |
+| **`>=`**                   | Greater than or equal to                                           | `WHERE marks >= 85`          |
+| **`<=`**                   | Less than or equal to                                              | `WHERE price <= 100`         |
+
+#### **AND**
+
+Both conditions must be true.
+
+```
+SELECT *
+FROM Employees
+WHERE Department = 'IT'
+AND Salary > 40000;
+```
+
+Only Kumar satisfies both conditions.
+
+#### **OR**
+
+At least one condition must be true.
+
+```
+SELECT *
+FROM Employees
+WHERE Department = 'IT'
+OR Department = 'HR';
+```
+
+Returns employees from either department.
+
+#### **NOT**
+
+Reverses a condition.
+
+```
+SELECT *
+FROM Employees
+WHERE NOT Department = 'IT';
+```
+
+Returns employees who are not in IT.
+
+#### **AND vs OR – Important interview trap**
+
+Consider:
+
+```
+SELECT *
+FROM Employees
+WHERE Department = 'IT'
+OR Department = 'HR'
+AND Salary > 35000;
+```
+
+Many beginners assume both conditions are evaluated from left to right.
+
+But SQL evaluates AND before OR.
+
+Equivalent:
+
+```
+SELECT *
+FROM Employees
+WHERE Department = 'IT'
+OR
+(
+    Department = 'HR'
+    AND Salary > 35000
+);
+```
+
+Use parentheses whenever combining AND and OR to make the intended logic clear.
+
+#### **IN**
+
+IN checks whether a value matches any value in a specified list.
+
+Instead of writing:
+
+```
+SELECT *
+FROM Employees
+WHERE Department = 'IT'
+OR Department = 'HR';
+```
+
+You can write:
+
+```
+SELECT *
+FROM Employees
+WHERE Department IN ('IT', 'HR');
+```
+
+This is cleaner and easier to maintain.
+
+#### **NOT IN**
+
+```
+SELECT *
+FROM Employees
+WHERE Department NOT IN ('IT', 'HR');
+```
+
+Returns employees who are not in IT or HR.
+
+Interview trap: Be careful when using NOT IN with NULL values in the list.
+
+For example:
+
+```
+WHERE Id NOT IN (1, 2, NULL)
+```
+
+This will not return the expected remaining rows because comparisons involving NULL produce UNKNOWN.
+
+#### **BETWEEN**
+
+BETWEEN checks whether a value falls within a range.
+
+Example:
+
+```
+SELECT *
+FROM Employees
+WHERE Salary BETWEEN 30000 AND 45000;
+```
+
+This includes both boundaries.
+
+Result:
+
+| Name  | Salary |
+| ----- | ------ |
+| Arun  | 40000  |
+| Ravi  | 30000  |
+| Priya | 45000  |
+| Divya | 35000  |
+
+**Important:** BETWEEN is inclusive.
+
+It is equivalent to:
+
+```
+WHERE Salary >= 30000
+AND Salary <= 45000;
+```
+
+#### **NOT BETWEEN**
+
+```
+SELECT *
+FROM Employees
+WHERE Salary NOT BETWEEN 30000 AND 45000;
+```
+
+Here, WHERE Salary < 30000 OR Salary > 45000.
+
+#### **LIKE**
+
+LIKE is used for pattern matching.
+
+It is commonly used for searching text.
+
+SQL Server supports two important wildcards:
+
+| Wildcard | Meaning                 |
+| -------- | ----------------------- |
+| %        | Zero or more characters |
+| _        | Exactly one character   |
+
+Assume these employee names: Arun, Ravi, Kumar, Priya, Divya.
+
+**Names starting with A:**
+
+```
+SELECT *
+FROM Employees
+WHERE Name LIKE 'A%';
+```
+
+**Names ending with i:**
+
+```
+SELECT *
+FROM Employees
+WHERE Name LIKE '%i';
+```
+
+**Names containing ar:**
+
+```
+SELECT *
+FROM Employees
+WHERE Name LIKE '%ar%';
+```
+
+**Names with exactly four characters:**
+
+```
+SELECT *
+FROM Employees
+WHERE Name LIKE '____';
+```
+
+Four underscores represent exactly four characters.
+
+Note: LIKE matching case sensitivity depends on the column's collation. Many SQL Server databases use case-insensitive collations by default.
+
+### **ORDER BY**
+
+ORDER BY sorts the retrieved records.
+
+#### **ASC – Ascending order**
+
+```
+SELECT *
+FROM Employees
+ORDER BY Salary ASC;
+```
+
+Lowest salary comes first.
+
+#### **DESC – Descending order**
+
+```
+SELECT *
+FROM Employees
+ORDER BY Salary DESC;
+```
+
+Highest salary comes first.
+
+#### **Sort using multiple columns:**
+
+```
+SELECT *
+FROM Employees
+ORDER BY Department ASC, Salary DESC;
+```
+
+This:
+
+1. Sorts departments alphabetically.
+2. Within each department, sorts salaries from highest to lowest.
+
+Important:
+
+- ASC is the default.
+- DESC means descending.
+- Without ORDER BY, SQL Server does not guarantee result ordering.
+
+### **DISTINCT**
+
+DISTINCT removes duplicate rows from the query result.
+
+Example:
+
+```
+SELECT Department
+FROM Employees;
+```
+
+Result:
+
+| Department |
+| ---------- |
+| IT         |
+| HR         |
+| IT         |
+| Finance    |
+| HR         |
+
+Using DISTINCT:
+
+```
+SELECT DISTINCT Department
+FROM Employees;
+```
+
+Result:
+
+| Department |
+| ---------- |
+| IT         |
+| HR         |
+| Finance    |
+
+#### **DISTINCT on multiple columns:**
+
+```
+SELECT DISTINCT Department, Salary
+FROM Employees;
+```
+
+Here, SQL Server considers the combination of Department and Salary.
+
+It does not independently remove duplicates from each column.
+
+### **TOP and OFFSET/FETCH**
+
+These are useful when you want to retrieve a limited number of records.
+
+#### **TOP**
+
+Retrieve the top three highest-paid employees:
+
+```
+SELECT TOP 3 *
+FROM Employees
+ORDER BY Salary DESC;
+```
+
+#### **TOP WITH TIES**
+
+Suppose multiple employees have the same salary as the third-highest employee.
+
+```
+SELECT TOP 3 WITH TIES *
+FROM Employees
+ORDER BY Salary DESC;
+```
+
+WITH TIES includes additional rows tied with the last selected row, based on the ORDER BY values.
+
+#### **OFFSET and FETCH**
+
+Used for pagination.
+
+Example: Skip the first two employees and retrieve the next two.
+
+```
+SELECT *
+FROM Employees
+ORDER BY Id
+OFFSET 2 ROWS
+FETCH NEXT 2 ROWS ONLY;
+```
+
+This is commonly used when building paginated APIs in ASP.NET Core.
+
+For example:
+
+- Page 1 → First 10 records.
+- Page 2 → Next 10 records.
+- Page 3 → Next 10 records.
+
+The query must use ORDER BY with OFFSET/FETCH.
+
+### **SQL logical query processing order**
+
+This is a very important interview concept.
+
+Consider:
+
+```
+SELECT Department, AVG(Salary) AS AverageSalary
+FROM Employees
+WHERE Salary > 30000
+GROUP BY Department
+HAVING AVG(Salary) > 35000
+ORDER BY AverageSalary DESC;
+```
+
+Although SELECT appears first, SQL logically processes the clauses in this order:
+
+Logical execution order
+
+1. FROM - Identify the source table.
+2. WHERE - Filter individual rows.
+3. GROUP BY - Group matching rows.
+4. HAVING - Filter groups.
+5. SELECT - Select the required output columns.
+6. ORDER BY - Sort the final result.
+7. TOP / OFFSET-FETCH - Limit the returned rows.
+
+**Interview question: Why can't we normally use a SELECT alias in WHERE?**
+
+Example:
+
+```
+SELECT Salary * 12 AS AnnualSalary
+FROM Employees
+WHERE AnnualSalary > 500000;
+```
+
+This fails because WHERE is logically processed before SELECT, so the alias is not yet available.
+
+Correct approach:
+
+```
+SELECT Salary * 12 AS AnnualSalary
+FROM Employees
+WHERE Salary * 12 > 500000;
+```
+
+### Important interview questions
+
+Q1. What is the difference between WHERE and ORDER BY?
+
+WHERE filters records, whereas ORDER BY sorts records.
+
+Q2. What is the difference between DISTINCT and GROUP BY?
+
+DISTINCT removes duplicate result rows. GROUP BY groups rows and is commonly used with aggregate functions.
+
+Q3. What is the difference between IN and BETWEEN?
+
+- IN checks values against a list.
+- BETWEEN checks whether a value falls within a range.
+
+**Q4. What is the difference between LIKE and =?**
+
+`=` checks exact equality, while LIKE supports pattern matching.
+
+**Q5. What happens if ORDER BY is not specified?**
+
+SQL Server does not guarantee the order of returned rows.
+
+**Q6. What is the difference between TOP and OFFSET/FETCH?**
+
+TOP limits the number of returned rows. OFFSET/FETCH supports skipping rows and retrieving a specific number, making it useful for pagination.
+
+**Q7. Can we use multiple columns in ORDER BY?**
+
+Yes. SQL Server sorts by the first column and uses subsequent columns to break ties.
+
+**Q8. Can DISTINCT be used with multiple columns?**
+
+Yes. It removes duplicate combinations of the selected columns.
+
+**Q9. Why can't we use aggregate functions directly in WHERE?**
+
+WHERE filters individual rows before grouping. Aggregate filtering belongs in HAVING.
+
+**Q10. What is the default sorting order?**
+
+ASC (ascending).
+
+### **Common interview traps**
+
+| Question                                                 | Answer      |
+| -------------------------------------------------------- | ----------- |
+| Is BETWEEN inclusive?                                    | Yes         |
+| Is ASC the default?                                      | Yes         |
+| Does DISTINCT remove duplicates across multiple columns? | Yes         |
+| Does LIKE support wildcards?                             | Yes         |
+| Does ORDER BY guarantee sorting?                         | Yes         |
+| Does a query without ORDER BY guarantee order?           | No          |
+| Can WHERE use SELECT aliases?                            | Normally no |
+| Does AND have higher precedence than OR?                 | Yes         |
+| Can TOP be used with ORDER BY?                           | Yes         |
+| Is OFFSET/FETCH useful for pagination?                   | Yes         |
+
+## **Aggregate Functions in SQL Server**
+
+Aggregate functions perform calculations on multiple rows and return a single result.
+
+For example, suppose we have an Employees table:
+
+| Id | Name  | Department | Salary |
+| -- | ----- | ---------- | ------ |
+| 1  | Arun  | IT         | 40000  |
+| 2  | Ravi  | HR         | 30000  |
+| 3  | Kumar | IT         | 50000  |
+| 4  | Priya | Finance    | 45000  |
+| 5  | Divya | HR         | 35000  |
+
+We can use aggregate functions to calculate:
+
+- Total number of employees.
+- Total salary paid.
+- Average salary.
+- Highest salary.
+- Lowest salary.
+
+There are five important aggregate functions.
+
+### **COUNT()**
+
+COUNT() returns the number of rows or non-NULL values.
+
+#### **COUNT(*)** – Counts all rows
+
+```
+SELECT COUNT(*)
+FROM Employees;
+```
+
+Result: `5`
+
+#### **COUNT(column) – Counts non-NULL values**
+
+```
+SELECT COUNT(Salary)
+FROM Employees;
+```
+
+Result: `5`
+
+Suppose one employee's salary is NULL.
+
+| Id | Name  | Salary |
+| -- | ----- | ------ |
+| 1  | Arun  | 40000  |
+| 2  | Ravi  | NULL   |
+| 3  | Kumar | 50000  |
+
+Now:
+
+```
+SELECT COUNT(*)
+FROM Employees;
+```
+
+Result: `3`
+
+```
+SELECT COUNT(Salary)
+FROM Employees;
+```
+
+Result: `2`
+
+Why?
+
+- COUNT(*) counts every row.
+- COUNT(Salary) ignores NULL values.
+
+#### **COUNT(DISTINCT column)**
+
+Counts unique, non-NULL values.
+
+```
+SELECT COUNT(DISTINCT Department)
+FROM Employees;
+```
+
+If the departments are IT, HR, IT, Finance, HR, the result is `3`.
+
+### **SUM()**
+
+SUM() calculates the total of numeric values.
+
+Example:
+
+```
+SELECT SUM(Salary) AS TotalSalary
+FROM Employees;
+```
+
+Calculation: 40,000 + 30,000 + 50,000 + 45,000 + 35,000
+
+Result: `200000`
+
+#### **SUM with WHERE**
+
+Calculate total salary paid to IT employees:
+
+```
+SELECT SUM(Salary) AS ITTotalSalary
+FROM Employees
+WHERE Department = 'IT';
+```
+
+Result: `90000`
+
+Important: SUM ignores NULL values.
+
+### **AVG()**
+
+AVG() calculates the average of numeric values.
+
+Example:
+
+```
+SELECT AVG(Salary) AS AverageSalary
+FROM Employees;
+```
+
+Calculation: 200000 / 5 = 40000
+
+Result: `40000`
+
+#### **AVG with WHERE**
+
+```
+SELECT AVG(Salary) AS ITAverageSalary
+FROM Employees
+WHERE Department = 'IT';
+```
+
+Calculation: (40000 + 50000) / 2 = 45000
+
+Result: `45000`
+
+**Important:** AVG ignores NULL values.
+
+For example, if salary values are 40000, NULL and 50000:
+
+Average = (40000 + 50000) / 2 = 45000.
+
+It does not divide by three.
+
+### **MIN()**
+
+MIN() returns the minimum value.
+
+Example:
+
+```
+SELECT MIN(Salary) AS MinimumSalary
+FROM Employees;
+```
+
+Result: `30000`
+
+It can also work with dates and comparable string values.
+
+Example:
+
+```
+SELECT MIN(Salary)
+FROM Employees
+WHERE Department = 'HR';
+```
+
+Result: `30000`
+
+### **MAX()**
+
+MAX() returns the maximum value.
+
+Example:
+
+```
+SELECT MAX(Salary) AS MaximumSalary
+FROM Employees;
+```
+
+Result: `50000`
+
+Find the highest salary in IT:
+
+```
+SELECT MAX(Salary)
+FROM Employees
+WHERE Department = 'IT';
+```
+
+Result: `50000`
+
+### **Comparison of aggregate functions**
+
+| Function      | Purpose                | Handles NULL            |
+| ------------- | ---------------------- | ----------------------- |
+| COUNT(*)      | Counts all rows        | Includes rows with NULL |
+| COUNT(column) | Counts non-NULL values | Ignores NULL            |
+| SUM()         | Calculates total       | Ignores NULL            |
+| AVG()         | Calculates average     | Ignores NULL            |
+| MIN()         | Minimum value          | Ignores NULL            |
+| MAX()         | Maximum value          | Ignores NULL            |
+
+### **Using multiple aggregate functions together**
+
+You can use multiple aggregate functions in one SELECT statement.
+
+Example:
+
+```
+SELECT
+    COUNT(*) AS TotalEmployees,
+    SUM(Salary) AS TotalSalary,
+    AVG(Salary) AS AverageSalary,
+    MIN(Salary) AS MinimumSalary,
+    MAX(Salary) AS MaximumSalary
+FROM Employees;
+```
+
+Result:
+
+| TotalEmployees | TotalSalary | AverageSalary | MinimumSalary | MaximumSalary |
+| -------------- | ----------- | ------------- | ------------- | ------------- |
+| 5              | 200000      | 40000         | 30000         | 50000         |
+
+This is commonly used in dashboards and reporting applications.
+
+### **Aggregate functions with GROUP BY – Introduction**
+
+We'll study GROUP BY in detail in the next topic.
+
+For now, understand that aggregate functions can calculate results separately for each group.
+
+Example: Find the total salary for each department.
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+GROUP BY Department;
+```
+
+Result:
+
+| Department | TotalSalary |
+| ---------- | ----------- |
+| IT         | 90000       |
+| HR         | 65000       |
+| Finance    | 45000       |
+
+Here, SQL Server groups employees by department and calculates the salary total for each group.
+
+### **Important interview questions**
+
+**Q1. What is an aggregate function?**
+
+An aggregate function performs calculations on multiple rows and returns a single result per group.
+
+ **Q2. What is the difference between COUNT(** * **) and COUNT(column)?**
+
+COUNT(*) counts all rows, while COUNT(column) counts only non-NULL values.
+
+**Q3. Does AVG() consider NULL values?**
+
+No. AVG() ignores NULL values.
+
+**Q4. Does SUM() return zero if all values are NULL?**
+
+No. SUM() returns NULL when there are no non-NULL input values.
+
+**Q5. Can aggregate functions be used with WHERE?**
+
+Yes, but not directly as aggregate conditions. For aggregate filtering, use HAVING.
+
+**Q6. Can we use multiple aggregate functions in one SELECT?**
+
+Yes.
+
+**Q7. What is COUNT(DISTINCT column)?**
+
+It counts unique non-NULL values in the specified column.
+
+**Q8. Can MIN() and MAX() work with dates?**
+
+Yes. MIN() returns the earliest date and MAX() returns the latest date.
+
+### **Common interview traps**
+
+| Question                                     | Answer              |
+| -------------------------------------------- | ------------------- |
+| Does COUNT(*) count NULL rows?               | Yes                 |
+| Does COUNT(column) count NULL?               | No                  |
+| Does AVG ignore NULL?                        | Yes                 |
+| Does SUM ignore NULL?                        | Yes                 |
+| Does MIN ignore NULL?                        | Yes                 |
+| Does MAX ignore NULL?                        | Yes                 |
+| Does COUNT(DISTINCT) count NULL?             | No                  |
+| Does SUM of all NULL values return zero?     | No, it returns NULL |
+| Can aggregate functions work with GROUP BY?  | Yes                 |
+| Can aggregate conditions be placed in WHERE? | No, use HAVING      |
+
+## **GROUP BY and HAVING**
+
+They are commonly used in:
+
+- Employee salary reports.
+- Department-wise employee counts.
+- Sales reports.
+- Dashboard calculations.
+- Data aggregation.
+
+### What is GROUP BY?
+
+GROUP BY is used to group rows that have the same values in one or more columns.
+
+It is commonly used with aggregate functions such as:
+
+- COUNT()
+- SUM()
+- AVG()
+- MIN()
+- MAX()
+
+Consider this Employees table:
+
+| Id | Name    | Department | Salary |
+| -- | ------- | ---------- | ------ |
+| 1  | Arun    | IT         | 40000  |
+| 2  | Ravi    | HR         | 30000  |
+| 3  | Kumar   | IT         | 50000  |
+| 4  | Priya   | Finance    | 45000  |
+| 5  | Divya   | HR         | 35000  |
+| 6  | Karthik | IT         | 60000  |
+
+Suppose we want to find the total salary for each department.
+
+Without GROUP BY, SUM() calculates one total for the entire table.
+
+With GROUP BY:
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+GROUP BY Department;
+```
+
+Result:
+
+| Department | TotalSalary |
+| ---------- | ----------- |
+| IT         | 150000      |
+| HR         | 65000       |
+| Finance    | 45000       |
+
+How does it work?
+
+SQL Server:
+
+1. Groups employees by Department.
+2. Calculates SUM(Salary) separately for each department.
+3. Returns one result per department.
+
+#### **GROUP BY with COUNT()**
+
+Suppose we want to find how many employees work in each department.
+
+```
+SELECT
+    Department,
+    COUNT(*) AS TotalEmployees
+FROM Employees
+GROUP BY Department;
+```
+
+Result:
+
+| Department | TotalEmployees |
+| ---------- | -------------- |
+| IT         | 3              |
+| HR         | 2              |
+| Finance    | 1              |
+
+This is frequently used in reporting applications.
+
+#### **GROUP BY with AVG()**
+
+Find the average salary for each department.
+
+```
+SELECT
+    Department,
+    AVG(Salary) AS AverageSalary
+FROM Employees
+GROUP BY Department;
+```
+
+Result:
+
+| Department | AverageSalary |
+| ---------- | ------------- |
+| IT         | 50000         |
+| HR         | 32500         |
+| Finance    | 45000         |
+
+#### **GROUP BY with multiple columns**
+
+You can group using multiple columns.
+
+Suppose we have an EmployeeAttendance table:
+
+| Id | Department | Status  |
+| -- | ---------- | ------- |
+| 1  | IT         | Present |
+| 2  | IT         | Absent  |
+| 3  | HR         | Present |
+| 4  | IT         | Present |
+| 5  | HR         | Absent  |
+| 6  | HR         | Present |
+
+We want to count attendance status department-wise.
+
+```
+SELECT
+    Department,
+    Status,
+    COUNT(*) AS TotalCount
+FROM EmployeeAttendance
+GROUP BY Department, Status;
+```
+
+Result:
+
+| Department | Status  | TotalCount |
+| ---------- | ------- | ---------- |
+| IT         | Present | 2          |
+| IT         | Absent  | 1          |
+| HR         | Present | 2          |
+| HR         | Absent  | 1          |
+
+**Important:** GROUP BY Department, Status groups rows based on the combination of both columns.
+
+#### Important GROUP BY rule
+
+Every column in SELECT must generally be either:
+
+1. Included in GROUP BY, or
+2. Used inside an aggregate function.
+
+Incorrect:
+
+```
+SELECT
+    Department,
+    Name,
+    SUM(Salary)
+FROM Employees
+GROUP BY Department;
+```
+
+Why is this incorrect?
+
+Because SQL Server doesn't know which employee Name to display for each department.
+
+Correct:
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+GROUP BY Department;
+```
+
+Or include Name in GROUP BY if you want individual employee groups.
+
+### **What is HAVING?**
+
+HAVING filters grouped results.
+
+Suppose we want departments whose total salary is greater than 70000.
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+GROUP BY Department
+HAVING SUM(Salary) > 70000;
+```
+
+Result:
+
+| Department | TotalSalary |
+| ---------- | ----------- |
+| IT         | 150000      |
+
+Why?
+
+- IT = 150000
+- HR = 65000
+- Finance = 45000
+
+Only IT satisfies the condition.
+
+Remember:
+
+- WHERE filters individual rows.
+- HAVING filters groups.
+
+#### **WHERE vs HAVING**
+
+This is one of the most frequently asked SQL interview questions.
+
+| WHERE                                                    | HAVING                                  |
+| -------------------------------------------------------- | --------------------------------------- |
+| Filters individual rows                                  | Filters grouped results                 |
+| Applied before GROUP BY                                  | Applied after GROUP BY                  |
+| Normally used with column conditions                     | Commonly used with aggregate conditions |
+| Cannot directly use aggregate functions in its condition | Can use aggregate functions             |
+
+Example using WHERE:
+
+Find departments' salary totals considering only employees earning more than 35000.
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+WHERE Salary > 35000
+GROUP BY Department;
+```
+
+Example using HAVING:
+
+Find departments whose total salary exceeds 70000.
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+GROUP BY Department
+HAVING SUM(Salary) > 70000;
+```
+
+#### Using WHERE and HAVING together
+
+You can use both in the same query.
+
+Example:
+
+Find departments where:
+
+- Only employees earning more than 35000 are considered.
+- The department's resulting total salary must exceed 70000.
+
+```
+SELECT
+    Department,
+    SUM(Salary) AS TotalSalary
+FROM Employees
+WHERE Salary > 35000
+GROUP BY Department
+HAVING SUM(Salary) > 70000;
+```
+
+Let's understand:
+
+**Step 1 – WHERE** - Removes employees earning 35000 or less.
+
+**Step 2 – GROUP BY** - Groups remaining employees by department.
+
+**Step 3 – HAVING** - Keeps departments whose remaining salary total exceeds 70000.
+
+Result:
+
+| Department | TotalSalary |
+| ---------- | ----------- |
+| IT         | 150000      |
+
+#### Logical execution order
+
+SQL logical execution order
+
+1. FROM – Identify source tables.
+2. WHERE – Filter individual records.
+3. GROUP BY – Group matching records.
+4. HAVING – Filter groups.
+5. SELECT – Select output columns.
+6. ORDER BY – Sort the result.
+7. TOP / OFFSET-FETCH – Limit returned rows.
+
+This is the logical processing order, not necessarily the physical execution plan chosen by SQL Server.
+
+### **Real-world interview examples**
+
+These are common questions asked in SQL interviews.
+
+#### **Example 1: Find departments having more than two employees.**
+
+```
+SELECT
+    Department,
+    COUNT(*) AS TotalEmployees
+FROM Employees
+GROUP BY Department
+HAVING COUNT(*) > 2;
+```
+
+Result: IT.
+
+#### **Example 2: Find departments with average salary greater than 40000.**
+
+```
+SELECT
+    Department,
+    AVG(Salary) AS AverageSalary
+FROM Employees
+GROUP BY Department
+HAVING AVG(Salary) > 40000;
+```
+
+Result: IT and Finance.
+
+#### **Example 3: Find the highest salary in each department.**
+
+```
+SELECT
+    Department,
+    MAX(Salary) AS HighestSalary
+FROM Employees
+GROUP BY Department;
+```
+
+#### **Example 4: Find departments having at least two employees earning more than 35000.**
+
+```
+SELECT
+    Department,
+    COUNT(*) AS TotalEmployees
+FROM Employees
+WHERE Salary > 35000
+GROUP BY Department
+HAVING COUNT(*) >= 2;
+```
+
+Result: IT.
+
+### **Important interview questions**
+
+**Q1. What is GROUP BY?**
+
+GROUP BY groups rows having the same values in specified columns, usually to perform aggregate calculations.
+
+**Q2. What is HAVING?**
+
+HAVING filters groups after GROUP BY.
+
+**Q3. What is the difference between WHERE and HAVING?**
+
+WHERE filters individual rows before grouping. HAVING filters grouped results after grouping.
+
+**Q4. Can we use GROUP BY without aggregate functions?**
+
+Yes. It can return distinct combinations of grouped columns, although DISTINCT is often clearer for that purpose.
+
+**Q5. Can we use WHERE and HAVING together?**
+
+Yes. WHERE filters rows before grouping, and HAVING filters groups afterward.
+
+**Q6. Can we use aggregate functions in WHERE?**
+
+No, not directly. Use HAVING for aggregate conditions.
+
+**Q7. Can GROUP BY contain multiple columns?**
+
+Yes. It groups by the combination of the specified columns.
+
+**Q8. Can we use SELECT aliases in HAVING?**
+
+In SQL Server, don't rely on SELECT aliases in HAVING. Repeat the aggregate expression or use a derived table/CTE.
+
+**Q9. What happens if we use GROUP BY without aggregate functions?**
+
+It returns one row for each unique combination of grouped column values.
+
+**Q10. Can we use ORDER BY with GROUP BY?**
+
+Yes. ORDER BY sorts the grouped results.
+
+### **Common interview traps**
+
+| Question                                               | Correct answer |
+| ------------------------------------------------------ | -------------- |
+| Does WHERE execute before GROUP BY?                    | Yes            |
+| Does HAVING execute before GROUP BY?                   | No             |
+| Can WHERE directly contain SUM()?                      | No             |
+| Can HAVING contain SUM()?                              | Yes            |
+| Can GROUP BY contain multiple columns?                 | Yes            |
+| Can GROUP BY work without aggregate functions?         | Yes            |
+| Can we select an ungrouped column without aggregation? | Generally no   |
+| Can we use WHERE and HAVING together?                  | Yes            |
+| Does HAVING filter individual rows?                    | No             |
